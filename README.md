@@ -1,0 +1,186 @@
+# chainsmith
+
+[![CI](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+
+> **Build a ROP/JOP chain from a goal, then prove it in an emulator.**
+
+`chainsmith` reads an x86-64 binary, models what every gadget does to the
+registers and the stack, searches for a chain that reaches your goal, and emits
+the exact words. z3 picks the values, and Unicorn runs the chain to check it.
+
+This is the step after a gadget finder. A finder tells you which gadgets exist.
+`chainsmith` tells you which gadgets to put in which order, and shows that the
+result does what you asked.
+
+```sh
+$ chainsmith ./target --goal rax=59 --goal rdi=str:/bin/sh --goal rsi=0 --goal rdx=0 --max-gadgets 5
+chainsmith: 5 gadgets, 9 words, 72 bytes, verified
+0x0000000000001006  pop rax ; ret
+0x000000000000003b  value for slot 0
+0x0000000000001002  pop rdi ; ret
+0x0000000000000050  value for slot 2
+0x0000000000001004  pop rsi ; ret
+0x0000000000000000  value for slot 4
+0x0000000000001008  pop rdx ; ret
+0x0000000000000000  value for slot 6
+0x000000000000100e  syscall
+```
+
+---
+
+## ⚠️ Scope note: read this first
+
+This is a **static analysis and emulation** tool.
+
+- 📖 It **reads one file** you name on the command line. The target never starts.
+- 🧪 It **runs the chain inside Unicorn**, a CPU emulator in your process. The
+  chain never touches your real CPU, your kernel or the network.
+- 🌐 It opens **no sockets** and sends **no traffic**.
+- 🛡️ It contains **no exploit, payload, shellcode, C2 or evasion code**. The
+  output is a list of addresses and values.
+- 🔒 A verified chain is **not** a working exploit. You still need a bug, a
+  control of RIP, and a way to place the payload.
+
+**Allowed use:** your own binaries, CTF challenges, lab machines and targets
+inside a signed engagement scope.
+
+**Not allowed:** systems you do not own or have no written permission to test.
+Follow the law where you live. The authors accept no liability for misuse.
+
+---
+
+## ✨ What it does
+
+| Step | Detail |
+| --- | --- |
+| 📦 **Load** | ELF64, PE32+ and raw x86-64 blobs |
+| 🔍 **Find** | Every run that ends in `ret`, `syscall` or a register branch |
+| 🧠 **Model** | Per-instruction effect: writes, reads, stack words, clobbers |
+| 🌳 **Search** | Breadth first over chains, pruned to relevant gadgets |
+| 🧮 **Solve** | z3 finds words that meet the goal and avoid the bad bytes |
+| ✅ **Verify** | Unicorn runs the chain and compares every goal register |
+
+---
+
+## 🚀 Quick start
+
+```sh
+python -m pip install .
+chainsmith ./target --goal rax=59 --goal rdi=str:/bin/sh --max-gadgets 5
+```
+
+Requires Python 3.9+, Capstone, z3-solver and Unicorn.
+
+A raw code blob needs both addresses: `--raw --code-base` is where the bytes
+live, `--base` is where your payload goes.
+
+```sh
+chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
+          --goal rax=59 --goal rdi=str:/bin/sh
+```
+
+---
+
+## 🛠️ Options
+
+| Option | Meaning |
+| --- | --- |
+| `--goal REG=VALUE` | A register the chain must set. Repeat it. `VALUE` is a number or `str:TEXT` |
+| `--end syscall` | End on a syscall (default) |
+| `--end jmp:REG` | End on a register branch through `REG` |
+| `--max-gadgets N` | Longest chain, including the final gadget (default 4) |
+| `--depth N` | Longest gadget in instructions (default 6) |
+| `--badbytes BYTES` | No solved word may contain these bytes, e.g. `00,0a` |
+| `--badbytes-all` | Also drop gadgets whose own address has a bad byte |
+| `--base ADDR` | Where the payload is placed (default `0x400000`) |
+| `--code-base ADDR` | Where a `--raw` blob lives (default `0x400000`) |
+| `--allow-stores` | Also use gadgets that write memory |
+| `--no-verify` | Skip the emulator. The chain is then **unproven** |
+| `--json` / `--python` | Machine-readable output, or a `p64(...)` payload |
+| `-q, --quiet` | Hide the summary on stderr |
+
+Exit codes: `0` chain found, `1` no chain, `2` bad input.
+
+### Goal syntax
+
+```sh
+--goal rax=59                 # decimal
+--goal rdx=0x1000             # hex
+--goal rdi=str:/bin/sh        # pointer to a string placed after the chain
+```
+
+A `str:` goal puts the bytes in the payload buffer, aligned after the chain, and
+uses that address. The verifier checks the bytes are really in memory.
+
+---
+
+## 🧠 How it works
+
+1. **Model.** Each gadget is decoded and turned into ordered steps: `set`,
+   `pop`, `swap`, `store`, `clobber`, then a terminator. An instruction outside
+   the modelled subset makes the gadget unusable. The tool never guesses.
+2. **Search.** A node holds a symbolic register file: each value is a constant,
+   a chain word, or an operation on those. A gadget applies only when every
+   register it reads already has a value. Breadth first on gadget count gives
+   the shortest chain first.
+3. **Solve.** When a node reaches the goal, z3 assigns every chain word. Two
+   kinds of constraint go in: the goal, and the bad bytes on every word.
+4. **Verify.** Unicorn maps the gadget bytes at their real addresses and the
+   payload at `--base`. It starts at the first gadget and stops on the
+   terminator. Every goal register is read back and compared. A chain that
+   fails is dropped and the search continues.
+
+---
+
+## 📏 Limits
+
+- **x86-64 only.** 32-bit and ARM would need a second model.
+- **One gadget per effect.** Two gadgets with the same effect are collapsed to
+  the shorter one. Alternate addresses are not listed; the chain only needs one.
+- **Stack moves must be 64-bit and by a whole word.** `add rsp, 0x28 ; ret` is
+  modelled: the chain gets five filler words. `add esp, N` zero-extends rsp, and
+  `and rsp, -16` computes it, so both are rejected.
+- **The search is a beam.** At each depth the best 3,000 states are kept, from a
+  pool of 200 relevant gadgets. A 690 KB DLL (kernel32) takes about 18 s. A 2 MB
+  DLL with 5,000 distinct gadget effects does not fit: lower `--depth` or give
+  fewer goals.
+- **Modelled instructions only.** Memory reads (`mov rax, [rbx]`), `leave`,
+  `push`, `popf`, string ops and SSE are rejected. That keeps the model honest.
+- **No memory goals.** You cannot ask for "write X at Y" yet.
+- **Bad bytes apply to solved words.** Gadget addresses are fixed by the binary.
+  Use `--badbytes-all` to drop gadgets whose address contains a bad byte.
+- **Daemon may miss chains.** z3-solver 5.5.0 reports `unsat` for some
+  satisfiable `Extract` constraints over sums. `chainsmith` uses byte masks
+  instead, and re-checks every model in Python before using it.
+- **Search is exponential.** `--max-gadgets 6` with thousands of gadgets is
+  slow. The tool stops at 400,000 states.
+
+### Windows
+
+Unicorn raises access violations internally while it maps memory. pytest's
+faulthandler turns those into a process abort, so this repo runs pytest with
+`-p no:faulthandler` (see `pyproject.toml`).
+
+---
+
+## 🧑‍💻 Development
+
+```sh
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
+
+```
+src/chainsmith/model.py    per-instruction effect and symbolic apply
+src/chainsmith/loader.py   ELF/PE/raw loader and gadget scan
+src/chainsmith/solve.py    search, z3 constraints, chain assembly
+src/chainsmith/verify.py   Unicorn check
+src/chainsmith/cli.py      command line
+tests/                     small ELF builder + end-to-end tests
+```
+
+## 📄 License
+
+MIT. See [LICENSE](LICENSE).

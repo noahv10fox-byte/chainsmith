@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chainsmith"
+version = "0.1.0"
+description = "Synthesise and verify ROP/JOP chains from a target goal."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "chainsmith contributors" }]
+keywords = ["rop", "jop", "exploit-development", "reverse-engineering", "security"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Security",
+    "Operating System :: OS Independent",
+]
+dependencies = ["capstone>=5.0", "z3-solver>=4.12", "unicorn>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.6"]
+
+[project.scripts]
+chainsmith = "chainsmith.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Unicorn uses access violations internally on Windows while it maps memory.
+# pytest's faulthandler turns those into a process abort, so it is disabled here.
+addopts = "-p no:faulthandler"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
