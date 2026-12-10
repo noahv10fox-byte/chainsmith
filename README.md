@@ -49,9 +49,13 @@ inside a signed engagement scope.
 **Not allowed:** systems you do not own or have no written permission to test.
 Follow the law where you live. The authors accept no liability for misuse.
 
----
+---## Model and comparison check
 
-## ✨ What it does
+This tool does **not** include a glibc heap model or comparison check.
+The heap model and `tools/compare_glibc.py` live in the **heapcraft** repository.
+For glibc comparison, see: <https://github.com/noahv10fox-byte/heapcraft>
+
+---## ✨ What it does
 
 | Step | Detail |
 | --- | --- |
