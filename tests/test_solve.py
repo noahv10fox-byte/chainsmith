@@ -175,3 +175,109 @@ def test_binary_has_correct_attributes():
     assert binary.fmt == "elf"
     assert binary.segments[0].vaddr == 0x2000
     assert len(binary.segments) == 1
+def test_effect_writes_property():
+    """Effect.writes returns the set of registers written by steps."""
+    from chainsmith.model import Effect
+    effect = Effect(steps=[
+        ("pop", "rax", ("reg", "rsp"), None),
+        ("set", "rbx", ("const", 0x41), None),
+        ("swap", "rax", "rdx", None),
+    ], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    assert effect.writes == {"rax", "rbx", "rdx"}
+
+
+def test_effect_reads_property():
+    """Effect.reads returns registers read but not written."""
+    from chainsmith.model import Effect
+    effect = Effect(steps=[
+        ("set", "rax", ("reg", "rsp"), None),  # writes rax, reads rsp
+        ("set", "rbx", ("add", ("reg", "rsi"), ("const", 1)), None),  # writes rbx, reads rsi
+    ], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    assert effect.writes == {"rax", "rbx"}
+    reads = effect.reads
+    assert "rsp" in reads
+    assert "rsi" in reads
+    assert "rax" not in reads  # written, not read
+    assert "rbx" not in reads
+
+
+def test_effect_writes_empty():
+    """Effect.writes is empty when there are no set/pop/swap steps."""
+    from chainsmith.model import Effect
+    effect = Effect(steps=[], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    assert effect.writes == set()
+
+
+def test_useless_constant():
+    """_useless_constant: gadget writes wrong constant to a goal register."""
+    from chainsmith.model import Effect
+    from chainsmith.solve import Goal, _useless_constant
+    goal = Goal(regs={"rax": 0x3b})
+    gadget_effect = Effect(steps=[
+        ("set", "rax", ("const", 0x10), None),
+    ], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    # Create a simple gadget-like object
+    class FakeGadget:
+        effect = gadget_effect
+    gadget = FakeGadget()
+    assert _useless_constant(gadget, goal) is True
+
+
+def test_useless_constant_not_useless():
+    """_useless_constant: gadget writes correct constant, not useless."""
+    from chainsmith.model import Effect
+    from chainsmith.solve import Goal, _useless_constant
+    goal = Goal(regs={"rax": 0x10})
+    gadget_effect = Effect(steps=[
+        ("set", "rax", ("const", 0x10), None),
+    ], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    class FakeGadget:
+        effect = gadget_effect
+    gadget = FakeGadget()
+    assert _useless_constant(gadget, goal) is False
+
+
+def test_useless_constant_multi_write():
+    """_useless_constant: gadget writes multiple registers, not useless."""
+    from chainsmith.model import Effect
+    from chainsmith.solve import Goal, _useless_constant
+    goal = Goal(regs={"rax": 0x3b})
+    gadget_effect = Effect(steps=[
+        ("set", "rax", ("const", 0x10), None),
+        ("set", "rbx", ("const", 0x20), None),
+    ], pops=0, stack_delta=0, terminator="ret", jump=None, ok=True)
+    class FakeGadget:
+        effect = gadget_effect
+    gadget = FakeGadget()
+    assert _useless_constant(gadget, goal) is False
+
+
+def test_loses_progress():
+    """_loses_progress: child same as parent, no progress lost."""
+    from chainsmith.solve import _loses_progress
+    parent = {"rax": 0x3b, "rbx": 0x20}
+    child = {"rax": 0x3b, "rbx": 0x20}
+    goals = {"rax"}
+    original = {"rax": 0x10}
+    assert _loses_progress(parent, child, goals, original) is False  # rax unchanged
+
+
+def test_loses_progress_true():
+    """_loses_progress: child reg differs from parent for a goal reg."""
+    from chainsmith.solve import _loses_progress
+    parent = {"rax": 0x10, "rbx": 0x20}
+    child = {"rax": 0x99, "rbx": 0x20}
+    goals = {"rax"}
+    original = {"rax": 0x10}
+    # rax was 0x10 in parent, now 0x99 in child
+    assert _loses_progress(parent, child, goals, original) is True
+
+
+def test_z3_error_unsupported_kind():
+    """_z3 raises ValueError for unsupported expression kinds."""
+    from chainsmith.solve import _z3
+    try:
+        _z3(("unknown_kind",), {})
+        raise AssertionError("Should have raised ValueError")
+    except ValueError as e:
+        assert "cannot encode" in str(e)

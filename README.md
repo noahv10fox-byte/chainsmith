@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-_Threshold: `--cov-fail-under=81` (coverage minus 2)_
+_Threshold: `--cov-fail-under=85` (coverage minus 2)_
 
 > **Build a ROP/JOP chain from a goal, then prove it in an emulator.**
 
