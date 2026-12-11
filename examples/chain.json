@@ -1,0 +1,27 @@
+{
+  "file": "test_target",
+  "format": "raw",
+  "base": "0x400000",
+  "size": 72,
+  "verified": true,
+  "words": ["0x000000000000003b", "0x0000000000000059", "0x0000000000001002", "0x000000000000007b", "0x0000000000001004", "0x0000000000000000", "0x0000000000001008", "0x0000000000000000", "0x000000000000100e"],
+  "data_base": null,
+  "data": null,
+  "gadgets": [
+    {"addr": "0x0000000000001006", "text": "pop rax ; ret"},
+    {"addr": "0x000000000000003b", "text": "value for slot 0"},
+    {"addr": "0x0000000000003b", "text": "pop rdi ; ret"},
+    {"addr": "0x00000000000050", "text": "value for slot 2"},
+    {"addr": "0x0000000000001004", "text": "pop rsi ; ret"},
+    {"addr": "0x0000000000000000", "text": "value for slot 4"},
+    {"addr": "0x0000000000001008", "text": "pop rdx ; ret"},
+    {"addr": "0x0000000000000000", "text": "value for slot 6"},
+    {"addr": "0x000000000000100e", "text": "syscall"}
+  ],
+  "goals": {
+    "rax": "59",
+    "rdi": "0x0000000000000000",
+    "rsi": "0x0000000000000000",
+    "rdx": "0x0000000000000000"
+  }
+}
