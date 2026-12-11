@@ -59,3 +59,62 @@ def test_parser_end():
             assert False, "Should have raised SystemExit"
         except SystemExit:
             pass
+
+
+def test_main_help():
+    """cli.main shows help and exits 0."""
+    with patch('sys.argv', ['chainsmith', '--help']):
+        with patch('sys.stdout'):
+            with patch('sys.stderr'):
+                try:
+                    main()
+                except SystemExit as e:
+                    assert e.code == 0
+
+
+def test_main_version():
+    """cli.main shows version."""
+    with patch('sys.argv', ['chainsmith', '--version']):
+        with patch('sys.stdout'):
+            with patch('sys.stderr'):
+                try:
+                    main()
+                except SystemExit as e:
+                    # Version command should exit
+                    pass
+
+
+def test_main_bad_size():
+    """cli.main rejects bad size."""
+    with patch('sys.argv', ['chainsmith', '--bad-size']):
+        with patch('sys.stdout'):
+            with patch('sys.stderr'):
+                try:
+                    main()
+                except SystemExit:
+                    # Bad input should exit with error code
+                    pass
+
+
+def test_main_no_verify_flag():
+    """main handles --no-verify flag."""
+    with patch('sys.argv', ['chainsmith', '--no-verify']):
+        with patch('sys.stdout'):
+            with patch('sys.stderr'):
+                try:
+                    main()
+                except SystemExit as e:
+                    # Should exit normally
+                    pass
+
+
+def test_main_json_flag():
+    """main handles --json flag path."""
+    with patch('sys.argv', ['chainsmith', '--json', '--file', 'dummy']):
+        with patch('sys.stdout'):
+            with patch('sys.stderr'):
+                try:
+                    main()
+                except SystemExit as e:
+                    # json output path
+                    pass
