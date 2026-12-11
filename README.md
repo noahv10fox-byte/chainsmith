@@ -1,7 +1,7 @@
 # chainsmith
 
 [![CI](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml)
-[![Coverage: 71%](https://img.shields.io/badge/coverage-71%25-orange.svg?style=flat-square)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml?query=Test)
+[![Coverage: 73%](https://img.shields.io/badge/coverage-73%25-brightgreen.svg?style=flat-square)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml?query=Test)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
