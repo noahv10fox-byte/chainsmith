@@ -84,7 +84,7 @@ def test_chain_satisfies_goal_and_verifies(tmp_path):
 
 def test_cli_prints_chain(tmp_path, capsys):
     path = sample(tmp_path)
-    assert main([str(path), "--goal", "rax=59", "--goal", "rdi=str:/bin/sh",
+    assert main(["synth", str(path), "--goal", "rax=59", "--goal", "rdi=0",
                  "--max-gadgets", "5"]) == 0
     out = capsys.readouterr()
     assert "pop rax ; ret" in out.out
@@ -94,7 +94,7 @@ def test_cli_prints_chain(tmp_path, capsys):
 
 def test_cli_json(tmp_path, capsys):
     path = sample(tmp_path)
-    assert main([str(path), "--goal", "rax=59", "--max-gadgets", "2", "--json"]) == 0
+    assert main(["synth", str(path), "--goal", "rax=59", "--max-gadgets", "2", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["verified"] is True
     assert payload["words"][-1] == "0x000000000000100e"  # syscall gadget address
@@ -103,14 +103,14 @@ def test_cli_json(tmp_path, capsys):
 
 def test_cli_python_payload(tmp_path, capsys):
     path = sample(tmp_path)
-    assert main([str(path), "--goal", "rax=59", "--max-gadgets", "2", "--python"]) == 0
+    assert main(["synth", str(path), "--goal", "rax=59", "--max-gadgets", "2", "--python"]) == 0
     out = capsys.readouterr().out
     assert "p64(" in out
 
 
 def test_cli_no_chain_exit_code(tmp_path, capsys):
     path = sample(tmp_path)
-    assert main([str(path), "--goal", "r15=1", "--max-gadgets", "2"]) == 1
+    assert main(["synth", str(path), "--goal", "r15=1", "--max-gadgets", "2"]) == 1
     assert "no chain" in capsys.readouterr().err
 
 
@@ -185,14 +185,14 @@ def test_verifier_rejects_a_tampered_chain(tmp_path):
 
 def test_raw_blob(tmp_path, capsys):
     path = write(tmp_path, "code.bin", POPS + SYSCALL)
-    assert main([str(path), "--raw", "--code-base", "0x400000", "--base", "0x500000",
+    assert main(["synth", str(path), "--raw", "--code-base", "0x400000", "--base", "0x500000",
                  "--goal", "rax=59", "--max-gadgets", "2"]) == 0
     assert "pop rax ; ret" in capsys.readouterr().out
 
 
 def test_unknown_format_reports_error(tmp_path, capsys):
     path = write(tmp_path, "note.txt", b"not a binary at all" * 4)
-    assert main([str(path), "--goal", "rax=1"]) == 2
+    assert main(["synth", str(path), "--goal", "rax=1"]) == 2
     assert "unknown file format" in capsys.readouterr().err
 
 

@@ -2,11 +2,9 @@
 
 Tests binary loading and error handling without needing a real binary.
 """
-import pytest
 import tempfile
-import os
 
-from chainsmith.loader import load, LoadError, Binary, Segment
+from chainsmith.loader import Binary, LoadError, Segment, load
 
 
 def test_load_raw_binary():
@@ -15,8 +13,8 @@ def test_load_raw_binary():
         f.write(b'\x90\x90\x90\x90')  # NOP sled
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected for raw bytes without ELF/PE magic
 
@@ -27,8 +25,8 @@ def test_load_empty_file():
         pass  # empty file
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -39,8 +37,8 @@ def test_load_unknown_format():
         f.write(b'GARBAGE data here')
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -64,8 +62,8 @@ def test_segment_creation():
 def test_load_nonexistent_file():
     """LoadError raised when file does not exist."""
     try:
-        binary = load("/nonexistent/path/binary.bin")
-        assert False, "Should have raised LoadError"
+        load("/nonexistent/path/binary.bin")
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -76,8 +74,8 @@ def test_load_invalid_elf():
         f.write(b'MZ' + b'\x00' * 100)  # PE header start but invalid
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected for invalid format
 

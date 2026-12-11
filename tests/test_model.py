@@ -3,7 +3,6 @@
 Tests the Effect dataclass and its properties without needing
 a real binary or emulator.
 """
-import pytest
 
 from chainsmith.model import Effect, effect_key
 

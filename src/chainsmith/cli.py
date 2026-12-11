@@ -2,16 +2,15 @@
 
 Synthesise and verify a ROP/JOP chain for an x86-64 binary.
 """
+from __future__ import annotations
+
 import argparse
 import json
 import sys
-from typing import Optional
 
-from chainsmith.loader import load, LoadError, Binary, Segment
-from chainsmith.model import Effect, effect_key
-from chainsmith.solve import Chain, Solver, BitVecVal, Goal
+from chainsmith.loader import LoadError, find, load
+from chainsmith.solve import synthesise
 from chainsmith.verify import verify_chain
-
 
 __version__ = "0.1.0"
 
@@ -24,6 +23,31 @@ $ chainsmith explain chain.json
 """
 
 
+def _render(chain, verified: bool) -> str:
+    lines = []
+    index = 0
+    for gadget in chain.gadgets:
+        lines.append(f"0x{gadget.addr:016x}  {gadget.text}")
+        for offset in range(gadget.effect.pops):
+            word = chain.words[index + 1 + offset]
+            lines.append(f"0x{word:016x}  value for slot {index + offset}")
+        index += 1 + gadget.effect.pops
+    return "\n".join(lines)
+
+
+def _parse_goal_value(value: str) -> object:
+    """Parse a goal register value.
+    
+    Handles integer values, string values (str: prefix), and arbitrary strings.
+    """
+    if value.lower().startswith("str:"):
+        return value
+    try:
+        return int(value)
+    except ValueError:
+        return value
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chainsmith",
@@ -31,6 +55,8 @@ def _build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+
+    parser.add_argument("-v", "--version", action="version", version="%(prog)s " + __version__)
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -80,6 +106,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="skip the Unicorn check (a chain then is unproven)"
     )
     main_parser.add_argument(
+        "--raw", action="store_true", help="read a headerless code blob"
+    )
+    main_parser.add_argument(
         "--json", action="store_true", help="machine-readable output"
     )
     main_parser.add_argument(
@@ -109,7 +138,7 @@ def _main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "synth":
-        return _main_synth(args)
+        return _main_synth(args, parser)
     elif args.command == "explain":
         return _main_explain(args)
     else:
@@ -117,16 +146,25 @@ def _main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _main_synth(args: argparse.Namespace) -> int:
+def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     """Synthesise and verify a chain (original functionality)."""
     try:
         goal_regs = {}
         for a in args.goal:
             if "=" in a:
                 parts = a.split("=", 1)
-                goal_regs[parts[0]] = int(parts[1]) if parts[1] else parts[0]
+                name = parts[0]
+                value = parts[1]
+                if value.lower().startswith("str:"):
+                    goal_regs[name] = value
+                else:
+                    try:
+                        goal_regs[name] = int(value)
+                    except ValueError:
+                        goal_regs[name] = value
             else:
                 goal_regs[a] = a
+        from chainsmith.solve import Goal
         goal = Goal(regs=goal_regs)
     except (ValueError, IndexError):
         print("chainsmith: error: invalid --goal format", file=sys.stderr)
@@ -209,7 +247,7 @@ def _main_explain(args: argparse.Namespace) -> int:
     that it satisfies.
     """
     try:
-        with open(args.chain_file, "r") as f:
+        with open(args.chain_file) as f:
             chain_data = json.load(f)
     except FileNotFoundError:
         print(f"chainsmith: error: chain file not found: {args.chain_file}", file=sys.stderr)

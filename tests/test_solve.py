@@ -3,9 +3,8 @@
 Tests the synthesis and solving components without needing
 a real emulator or binary.
 """
-import pytest
 
-from chainsmith.solve import Goal, Chain, synthesise
+from chainsmith.solve import Chain, Goal, synthesise
 
 
 def test_goal_creation():
@@ -39,14 +38,14 @@ def test_synthesise_no_solution():
     """synthesise returns None when no chain satisfies the goal."""
     gadgets = []
     goal = Goal(regs={"rax": 0x100})  # impossible high value
-    chain, message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
+    chain, _message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
     assert chain is None
 
 
 def test_synthesise_with_empty_gadgets():
     """synthesise handles empty gadget list."""
     goal = Goal(regs={"rax": 59})
-    chain, message = synthesise([], goal, max_gadgets=4, base=0x400000)
+    chain, _message = synthesise([], goal, max_gadgets=4, base=0x400000)
     assert chain is None
 
 
@@ -68,7 +67,7 @@ def test_synthesise_impossible_goal():
     """synthesise returns None for impossible goal with no gadgets."""
     gadgets = []
     goal = Goal(regs={"rax": 0xFFFFFFFFFFFFFFFF})  # max value
-    chain, message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
+    chain, _message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
     assert chain is None
 
 
@@ -76,21 +75,21 @@ def test_synthesise_with_goal_defaults():
     """synthesise works with goal having default register values."""
     gadgets = []
     goal = Goal(regs={})
-    chain, message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
+    chain, _message = synthesise(gadgets, goal, max_gadgets=4, base=0x400000)
     assert chain is None
 
 
 def test_load_raw_binary():
     """load raises LoadError for raw binary bytes (no ELF/PE magic)."""
     import tempfile
-    import os
-    from chainsmith.loader import load, LoadError
+
+    from chainsmith.loader import LoadError, load
     with tempfile.NamedTemporaryFile(suffix='.bin', delete=False) as f:
         f.write(b'\x90\x90\x90\x90')  # NOP sled
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected for raw bytes without ELF/PE magic
 
@@ -98,14 +97,14 @@ def test_load_raw_binary():
 def test_load_empty_file():
     """LoadError raised for empty file."""
     import tempfile
-    import os
-    from chainsmith.loader import load, LoadError
+
+    from chainsmith.loader import LoadError, load
     with tempfile.NamedTemporaryFile(suffix='.bin', delete=False) as f:
         pass  # empty file
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -113,14 +112,14 @@ def test_load_empty_file():
 def test_load_unknown_format():
     """LoadError raised for unknown format."""
     import tempfile
-    import os
-    from chainsmith.loader import load, LoadError
+
+    from chainsmith.loader import LoadError, load
     with tempfile.NamedTemporaryFile(suffix='.bin', delete=False) as f:
         f.write(b'GARBAGE data here')
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -145,10 +144,10 @@ def test_segment_creation():
 
 def test_load_nonexistent_file():
     """LoadError raised when file does not exist."""
-    from chainsmith.loader import load, LoadError
+    from chainsmith.loader import LoadError, load
     try:
-        binary = load("/nonexistent/path/binary.bin")
-        assert False, "Should have raised LoadError"
+        load("/nonexistent/path/binary.bin")
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected
 
@@ -156,14 +155,14 @@ def test_load_nonexistent_file():
 def test_load_invalid_elf():
     """LoadError raised for file that is not valid ELF/PE/raw."""
     import tempfile
-    import os
-    from chainsmith.loader import load, LoadError
+
+    from chainsmith.loader import LoadError, load
     with tempfile.NamedTemporaryFile(suffix='.bin', delete=False) as f:
         f.write(b'MZ' + b'\x00' * 100)  # PE header start but invalid
         path = f.name
     try:
-        binary = load(path)
-        assert False, "Should have raised LoadError"
+        load(path)
+        raise AssertionError("Should have raised LoadError")
     except LoadError:
         pass  # expected for invalid format
 

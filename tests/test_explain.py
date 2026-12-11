@@ -1,10 +1,8 @@
 """Tests for the chainsmith explain command."""
 
-import pytest
 import json
 import os
 import tempfile
-import subprocess
 
 from chainsmith.cli import main
 
@@ -46,7 +44,7 @@ def test_explain_json_output(capsys):
         result = main(['explain', path, '--json'])
         assert result == 0, f"Expected exit code 0, got {result}"
         # Capture stdout
-        out, err = capsys.readouterr()
+        out, _err = capsys.readouterr()
         assert out.strip(), "Expected non-empty stdout with --json"
         # Parse the JSON output
         steps = json.loads(out)
