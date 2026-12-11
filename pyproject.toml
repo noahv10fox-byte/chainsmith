@@ -12,6 +12,10 @@ license = { text = "MIT" }
 authors = [{ name = "chainsmith contributors" }]
 keywords = ["rop", "jop", "exploit-development", "reverse-engineering", "security"]
 
+[project.urls]
+Homepage = "https://github.com/noahv10fox-byte/chainsmith"
+Repository = "https://github.com/noahv10fox-byte/chainsmith"
+
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
@@ -19,6 +23,7 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = ["capstone>=5.0", "z3-solver>=4.12", "unicorn>=2.0"]
+
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.6"]
