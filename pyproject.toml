@@ -11,6 +11,9 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "chainsmith contributors" }]
 keywords = ["rop", "jop", "exploit-development", "reverse-engineering", "security"]
+repository = "https://github.com/noahv10fox-byte/chainsmith"
+homepage = "https://github.com/noahv10fox-byte/chainsmith"
+
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
