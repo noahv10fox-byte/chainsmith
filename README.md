@@ -85,6 +85,85 @@ Requires Python 3.9+, Capstone, z3-solver and Unicorn.
 A raw code blob needs both addresses: `--raw --code-base` is where the bytes
 live, `--base` is where your payload goes.
 
+---
+
+## Ejemplo real
+
+Salida real de `chainsmith synth` contra un ELF de prueba con gadgets `pop rax ; ret`, `pop rdi ; ret`, `pop rsi ; ret`, `pop rdx ; ret` y `syscall ; ret` (salida de la terminal, no inventada):
+
+```sh
+$ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5
+0x0000000000001000  pop rax ; ret
+0x000000000000003b  value for slot 0
+0x0000000000001002  pop rdi ; ret
+0x0000000000000000  value for slot 2
+0x0000000000001004  pop rsi ; ret
+0x0000000000000000  value for slot 4
+0x0000000000001006  pop rdx ; ret
+0x0000000000000000  value for slot 6
+0x0000000000001008  syscall
+```
+
+```sh
+$ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5 --json
+{
+  "file": "target",
+  "format": "ELF",
+  "base": "0x400000",
+  "size": 72,
+  "verified": true,
+  "words": [
+    "0x0000000000001000",
+    "0x000000000000003b",
+    "0x0000000000001002",
+    "0x0000000000000000",
+    "0x0000000000001004",
+    "0x0000000000000000",
+    "0x0000000000001006",
+    "0x0000000000000000",
+    "0x0000000000001008"
+  ],
+  "data_base": null,
+  "data": "",
+  "gadgets": [
+    {
+      "addr": "0x0000000000001000",
+      "text": "pop rax ; ret"
+    },
+    {
+      "addr": "0x0000000000001002",
+      "text": "pop rdi ; ret"
+    },
+    {
+      "addr": "0x0000000000001004",
+      "text": "pop rsi ; ret"
+    },
+    {
+      "addr": "0x0000000000001006",
+      "text": "pop rdx ; ret"
+    },
+    {
+      "addr": "0x0000000000001008",
+      "text": "syscall"
+    }
+  ],
+  "goals": {
+    "rax": "0x3b",
+    "rdi": "0x0",
+    "rsi": "0x0",
+    "rdx": "0x0"
+  }
+}
+```
+
+Y `explain --reason` para mostrar por qué no se pudo construir una cadena:
+
+```sh
+$ chainsmith explain --reason "cannot set rax, rdi from the gadgets found"
+chainsmith: cannot build chain: cannot set rax, rdi from the gadgets found
+  missing requirement: rax, rdi
+```
+
 ```sh
 chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
         --goal rax=59 --goal rdi=str:/bin/sh

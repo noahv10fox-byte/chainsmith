@@ -32,6 +32,10 @@ chainsmith = "chainsmith.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+
+[tool.setuptools.package-data]
+"chainsmith" = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Unicorn uses access violations internally on Windows while it maps memory.

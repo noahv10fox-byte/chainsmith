@@ -119,3 +119,42 @@ def test_explain_broken_chain_wrong_format():
         assert result == 2, f"Expected exit code 2, got {result}"
     finally:
         os.unlink(path)
+
+def test_explain_reason_missing_registers(capsys):
+    """--reason explains why a chain cannot be built, highlighting missing registers."""
+    result = main(["explain", "--reason",
+                   "cannot set rax, rdi from the gadgets found; solver: no value assignment satisfies the goal"])
+    assert result == 0, f"Expected exit code 0, got {result}"
+    out, _err = capsys.readouterr()
+    assert "cannot build chain" in out
+    assert "cannot set rax, rdi from the gadgets found" in out
+    assert "missing requirement: rax, rdi" in out
+
+
+def test_explain_reason_solver_failure(capsys):
+    """--reason formats solver failure messages when solver is the first reason."""
+    result = main(["explain", "--reason",
+                   "solver: no value assignment satisfies the goal and the bad bytes"])
+    assert result == 0, f"Expected exit code 0, got {result}"
+    out, _err = capsys.readouterr()
+    assert "cannot build chain" in out
+    assert "solver could not assign values" in out
+
+
+def test_explain_reason_generic(capsys):
+    """--reason formats a generic failure message."""
+    result = main(["explain", "--reason",
+                   "state limit reached; lower --max-gadgets or --depth"])
+    assert result == 0, f"Expected exit code 0, got {result}"
+    out, _err = capsys.readouterr()
+    assert "cannot build chain" in out
+    assert "state limit reached" in out
+
+
+def test_explain_reason_unknown_message(capsys):
+    """--reason handles a message with no known pattern."""
+    result = main(["explain", "--reason", "something unexpected happened"])
+    assert result == 0, f"Expected exit code 0, got {result}"
+    out, _err = capsys.readouterr()
+    assert "cannot build chain" in out
+    assert "something unexpected happened" in out
