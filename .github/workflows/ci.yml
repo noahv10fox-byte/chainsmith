@@ -27,4 +27,4 @@ jobs:
       - name: Lint
         run: python -m ruff check .
       - name: Test
-        run: python -m pytest -q --cov --cov-fail-under=71 --tb=line
+        run: python -m pytest -q --cov --cov-fail-under=77 --tb=line

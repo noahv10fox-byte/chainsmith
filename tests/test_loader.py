@@ -59,3 +59,33 @@ def test_segment_creation():
     assert seg.vaddr == 0x1000
     assert seg.offset == 0
     assert seg.size == 16
+
+
+def test_load_nonexistent_file():
+    """LoadError raised when file does not exist."""
+    try:
+        binary = load("/nonexistent/path/binary.bin")
+        assert False, "Should have raised LoadError"
+    except LoadError:
+        pass  # expected
+
+
+def test_load_invalid_elf():
+    """LoadError raised for file that is not valid ELF/PE/raw."""
+    with tempfile.NamedTemporaryFile(suffix='.bin', delete=False) as f:
+        f.write(b'MZ' + b'\x00' * 100)  # PE header start but invalid
+        path = f.name
+    try:
+        binary = load(path)
+        assert False, "Should have raised LoadError"
+    except LoadError:
+        pass  # expected for invalid format
+
+
+def test_binary_has_correct_attributes():
+    """Binary created with correct attributes."""
+    seg = Segment(vaddr=0x2000, offset=0, size=32)
+    binary = Binary("elf", "x86_64", [seg], data=b'\x90' * 32)
+    assert binary.fmt == "elf"
+    assert binary.segments[0].vaddr == 0x2000
+    assert len(binary.segments) == 1
