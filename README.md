@@ -1,8 +1,11 @@
 # chainsmith
 
 [![CI](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml)
+[![Coverage: 71%](https://img.shields.io/badge/coverage-71%25-orange.svg?style=flat-square)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml?query=Test)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+
+_Threshold: `--cov-fail-under=71` (coverage minus 2)_
 
 > **Build a ROP/JOP chain from a goal, then prove it in an emulator.**
 
@@ -19,8 +22,8 @@ $ chainsmith ./target --goal rax=59 --goal rdi=str:/bin/sh --goal rsi=0 --goal r
 chainsmith: 5 gadgets, 9 words, 72 bytes, verified
 0x0000000000001006  pop rax ; ret
 0x000000000000003b  value for slot 0
-0x0000000000001002  pop rdi ; ret
-0x0000000000000050  value for slot 2
+0x0000000000003b  pop rdi ; ret
+0x00000000000050  value for slot 2
 0x0000000000001004  pop rsi ; ret
 0x0000000000000000  value for slot 4
 0x0000000000001008  pop rdx ; ret
@@ -29,6 +32,7 @@ chainsmith: 5 gadgets, 9 words, 72 bytes, verified
 ```
 
 ---
+
 
 ## ⚠️ Scope note: read this first
 
@@ -68,6 +72,7 @@ For glibc comparison, see: <https://github.com/noahv10fox-byte/heapcraft>
 
 ---
 
+
 ## 🚀 Quick start
 
 ```sh
@@ -82,10 +87,11 @@ live, `--base` is where your payload goes.
 
 ```sh
 chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
-          --goal rax=59 --goal rdi=str:/bin/sh
+        --goal rax=59 --goal rdi=str:/bin/sh
 ```
 
 ---
+
 
 ## 🛠️ Options
 
@@ -120,6 +126,7 @@ uses that address. The verifier checks the bytes are really in memory.
 
 ---
 
+
 ## 🧠 How it works
 
 1. **Model.** Each gadget is decoded and turned into ordered steps: `set`,
@@ -138,6 +145,7 @@ uses that address. The verifier checks the bytes are really in memory.
 
 ---
 
+
 ## 📏 Limits
 
 - **x86-64 only.** 32-bit and ARM would need a second model.
@@ -147,7 +155,7 @@ uses that address. The verifier checks the bytes are really in memory.
   modelled: the chain gets five filler words. `add esp, N` zero-extends rsp, and
   `and rsp, -16` computes it, so both are rejected.
 - **The search is a beam.** At each depth the best 3,000 states are kept, from a
-  pool of 200 relevant gadgets. A 690 KB DLL (kernel32) takes about 18 s. A 2 MB
+  pool of 2,000 relevant gadgets. A 690 KB DLL (kernel32) takes about 18 s. A 2 MB
   DLL with 5,000 distinct gadget effects does not fit: lower `--depth` or give
   fewer goals.
 - **Modelled instructions only.** Memory reads (`mov rax, [rbx]`), `leave`,
@@ -155,7 +163,7 @@ uses that address. The verifier checks the bytes are really in memory.
 - **No memory goals.** You cannot ask for "write X at Y" yet.
 - **Bad bytes apply to solved words.** Gadget addresses are fixed by the binary.
   Use `--badbytes-all` to drop gadgets whose address contains a bad byte.
-- **Daemon may miss chains.** z3-solver 5.5.0 reports `unsat` for some
+- **Search may miss chains.** z3-solver 5.5.0 reports `unsat` for some
   satisfiable `Extract` constraints over sums. `chainsmith` uses byte masks
   instead, and re-checks every model in Python before using it.
 - **Search is exponential.** `--max-gadgets 6` with thousands of gadgets is
@@ -169,15 +177,15 @@ faulthandler turns those into a process abort, so this repo runs pytest with
 
 ---
 
+
 ## 🧑‍💻 Development
 
 ```sh
-python -m pip install -e ".[dev]"
+python -m pip install -e .[dev]
 python -m pytest -q
 ```
 
-```
-src/chainsmith/model.py    per-instruction effect and symbolic apply
+```src/chainsmith/model.py    per-instruction effect and symbolic apply
 src/chainsmith/loader.py   ELF/PE/raw loader and gadget scan
 src/chainsmith/solve.py    search, z3 constraints, chain assembly
 src/chainsmith/verify.py   Unicorn check
