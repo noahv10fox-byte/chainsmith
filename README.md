@@ -345,6 +345,39 @@ in `mergeable`.
 - **Search is exponential.** `--max-gadgets 6` with thousands of gadgets is
   slow. The tool stops at 400,000 states.
 
+### What this does not cover
+
+- **No exploit.** A chain is a list of addresses and values. There is no bug
+  search, no stack pivot, no ASLR or stack-canary bypass and no payload loader.
+- **No heap model and no glibc.** Nothing here reads libc, its version, malloc
+  internals or one-gadget tables. For that, see the `heapcraft` repository.
+- **No remote target.** It reads one local file and runs Unicorn in this
+  process. It needs no kernel feature and no privilege, and sends no packets.
+- **Syscall numbers are the Linux x86-64 table.** `rax=59` means `execve`
+  because that is the Linux number. The tool does not check which kernel the
+  binary runs on, and a PE file is modelled, never executed.
+
+### Tested on
+
+| System | Python | How |
+| --- | --- | --- |
+| Windows x86-64 (this machine) | 3.10.11 | development and local runs |
+| Ubuntu 24.04 x86-64 | 3.10, 3.11, 3.12, 3.13 | CI on every push |
+| macOS (latest CI runner) | 3.12 | CI on every push |
+
+Every target is x86-64. ARM, AArch64, RISC-V and 32-bit x86 are not modelled.
+
+### Assumptions
+
+- The input is a local ELF64, PE32+ or raw x86-64 blob, decoded with Capstone.
+- A chain word is 8 bytes, little-endian, and the stack grows down.
+- `ret` returns to the next 8 bytes on the stack. The chain starts at the first
+  gadget and ends on `ret`, on `syscall` or on the register branch you ask for.
+- The emulator maps the gadget bytes at the file addresses and the payload at
+  `--base`. Memory outside those ranges is not modelled.
+- A verified chain shows that the registers hold the goal values inside Unicorn.
+  It does not show that the real process reaches the chain.
+
 ### Windows
 
 Unicorn raises access violations internally while it maps memory. pytest's
