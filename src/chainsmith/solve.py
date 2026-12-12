@@ -57,7 +57,7 @@ class Chain:
         return len(self.words) * 8
 
     def python(self) -> str:
-        body = "payload = b\"\".join(p64(w) for w in [\n"
+        body = 'payload = b"".join(p64(w) for w in [\n'
         body += "".join(f"    0x{word:016x},\n" for word in self.words)
         body += "])"
         if self.data:
@@ -77,8 +77,21 @@ def _key(value) -> str:
 
 
 def _sig(state: _State) -> tuple:
-    return (tuple(sorted((name, _key(value)) for name, value in state.regs.items())),
-            state.words)
+    return (tuple(sorted((name, _key(value)) for name, value in state.regs.items())), state.words)
+
+
+def _goal_int(value: object) -> int:
+    """The integer a goal asks for; 0 for a value that is not a number."""
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value, 0)
+        except ValueError:
+            return 0
+    return 0
 
 
 def _useless_constant(gadget, goal: Goal) -> bool:
@@ -94,7 +107,7 @@ def _useless_constant(gadget, goal: Goal) -> bool:
     for name, target in goal.regs.items():
         if isinstance(target, tuple) or name not in constants:
             continue
-        if writes == {name} and constants[name] != (int(target) & MASK64):
+        if writes == {name} and constants[name] != (_goal_int(target) & MASK64):
             return True
     return False
 
@@ -141,9 +154,16 @@ def _z3(expr, slots):
         return slots[expr[1]]
     if kind in ("add", "sub", "and", "or", "xor", "shl", "shr", "sar"):
         left, right = _z3(expr[1], slots), _z3(expr[2], slots)
-        return {"add": left + right, "sub": left - right, "and": left & right,
-                "or": left | right, "xor": left ^ right, "shl": left << right,
-                "shr": left >> right, "sar": left >> right}[kind]
+        return {
+            "add": left + right,
+            "sub": left - right,
+            "and": left & right,
+            "or": left | right,
+            "xor": left ^ right,
+            "shl": left << right,
+            "shr": left >> right,
+            "sar": left >> right,
+        }[kind]
     if kind == "neg":
         return -_z3(expr[1], slots)
     if kind == "not":
@@ -203,8 +223,9 @@ def _fold_op(kind: str, left: int, right: int) -> int:
     raise ValueError(f"unknown operation {kind!r}")
 
 
-def _solve_words(state: _State, goal: Goal, data_base: int,
-                 badbytes: frozenset[int]) -> tuple[list[int] | None, str]:
+def _solve_words(
+    state: _State, goal: Goal, data_base: int, badbytes: frozenset[int]
+) -> tuple[list[int] | None, str]:
     slots = {}
     for word in state.words:
         if isinstance(word, tuple):
@@ -217,9 +238,9 @@ def _solve_words(state: _State, goal: Goal, data_base: int,
     for name, expected in goal.regs.items():
         if name not in state.regs:
             return None, f"{name} is not set"
-        target = data_base if isinstance(expected, tuple) else expected
+        target = data_base if isinstance(expected, tuple) else _goal_int(expected)
         try:
-            solver.add(_z3(state.regs[name], slots) == BitVecVal(int(target) & MASK64, 64))
+            solver.add(_z3(state.regs[name], slots) == BitVecVal(target & MASK64, 64))
         except ValueError:
             return None, f"{name} depends on a memory load"
     if solver.check() != sat:
@@ -237,8 +258,8 @@ def _solve_words(state: _State, goal: Goal, data_base: int,
             if badbytes.intersection(value.to_bytes(8, "little")):
                 return None, "a solved word contains a bad byte"
     for name, expected in goal.regs.items():
-        target = data_base if isinstance(expected, tuple) else expected
-        if _eval(state.regs[name], values) != (int(target) & MASK64):
+        target = data_base if isinstance(expected, tuple) else _goal_int(expected)
+        if _eval(state.regs[name], values) != (target & MASK64):
             return None, f"the model for {name} does not reach the goal"
     out = []
     for word in state.words:
@@ -274,9 +295,17 @@ def _data_layout(goal: Goal, base: int, chain_words: int) -> tuple[bytes, int, d
     return blob, data_base, offsets
 
 
-def synthesise(gadgets: list, goal: Goal, *, max_gadgets: int = 4, base: int = 0x400000,
-               badbytes: frozenset[int] = frozenset(), allow_stores: bool = False,
-               filter_addresses: bool = False, verifier=None) -> tuple[Chain | None, str]:
+def synthesise(
+    gadgets: list,
+    goal: Goal,
+    *,
+    max_gadgets: int = 4,
+    base: int = 0x400000,
+    badbytes: frozenset[int] = frozenset(),
+    allow_stores: bool = False,
+    filter_addresses: bool = False,
+    verifier=None,
+) -> tuple[Chain | None, str]:
     """Return (chain, message). The message explains a failure."""
     if max_gadgets < 1:
         return None, "max_gadgets must be at least 1"
@@ -291,13 +320,12 @@ def synthesise(gadgets: list, goal: Goal, *, max_gadgets: int = 4, base: int = 0
         finals = [g for g in finals if g.effect.terminator == "syscall"]
     if not finals:
         return None, f"no gadget ends in {goal.end}" + (
-            f" through {goal.end_reg}" if goal.end_reg else "")
+            f" through {goal.end_reg}" if goal.end_reg else ""
+        )
 
     if badbytes and filter_addresses:
-        finals = [g for g in finals
-                  if not badbytes.intersection(g.addr.to_bytes(8, "little"))]
-        usable = [g for g in usable
-                  if not badbytes.intersection(g.addr.to_bytes(8, "little"))]
+        finals = [g for g in finals if not badbytes.intersection(g.addr.to_bytes(8, "little"))]
+        usable = [g for g in usable if not badbytes.intersection(g.addr.to_bytes(8, "little"))]
         if not finals:
             return None, "every gadget address contains a bad byte"
 
@@ -354,25 +382,35 @@ def synthesise(gadgets: list, goal: Goal, *, max_gadgets: int = 4, base: int = 0
                         continue
                     attempts += 1
                     blob, data_base, offsets = _data_layout(goal, base, len(final_words))
-                    solved_goal = Goal({name: (data_base + offsets[value[1]] if isinstance(value, tuple) else value)
-                                        for name, value in goal.regs.items()},
-                                       goal.data, goal.end, goal.end_reg)
+                    solved_goal = Goal(
+                        {
+                            name: (
+                                data_base + offsets[value[1]] if isinstance(value, tuple) else value
+                            )
+                            for name, value in goal.regs.items()
+                        },
+                        goal.data,
+                        goal.end,
+                        goal.end_reg,
+                    )
                     words_out, why = _solve_words(final_state, solved_goal, data_base, badbytes)
                     if words_out is None:
                         reasons.append(f"solver: {why}")
                         continue
-                    chain = Chain(base, words_out, list(final_state.used), blob,
-                                  data_base, goal)
+                    chain = Chain(base, words_out, list(final_state.used), blob, data_base, goal)
                     if verifier is not None:
                         ok, why = verifier(chain, solved_goal)
                         if not ok:
                             reasons.append(f"chain failed verification: {why}")
                             continue
-                    return chain, f"verified {len(chain.gadgets)} gadgets" if verifier else \
-                        f"{len(chain.gadgets)} gadgets"
+                    return (
+                        chain,
+                        f"verified {len(chain.gadgets)} gadgets"
+                        if verifier
+                        else f"{len(chain.gadgets)} gadgets",
+                    )
         if len(following) > MAX_LEVEL_STATES:
-            following.sort(key=lambda item: (-len(goal.names & set(item.regs)),
-                                             len(item.words)))
+            following.sort(key=lambda item: (-len(goal.names & set(item.regs)), len(item.words)))
             del following[MAX_LEVEL_STATES:]
         frontier = following
         if not frontier:

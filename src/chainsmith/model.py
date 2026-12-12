@@ -78,7 +78,7 @@ def effect_key(effect: Effect) -> tuple:
             return ("slot", slots.setdefault(expr[1], len(slots)))
         return tuple(walk(part) if isinstance(part, tuple) else part for part in expr)
 
-    steps = []
+    steps: list[tuple] = []
     for step in effect.steps:
         kind = step[0]
         if kind == "pop":
@@ -91,13 +91,21 @@ def effect_key(effect: Effect) -> tuple:
             steps.append(("swap", step[1], step[2]))
         elif kind == "store":
             steps.append(("store", walk(step[1]), step[2], walk(step[3])))
-    return (tuple(steps), effect.pops, effect.stack_delta, effect.terminator,
-            effect.jump, effect.stores, effect.gap)
+    return (
+        tuple(steps),
+        effect.pops,
+        effect.stack_delta,
+        effect.terminator,
+        effect.jump,
+        effect.stores,
+        effect.gap,
+    )
 
 
 def _bad(reason: str) -> Effect:
-    return Effect(steps=[], pops=0, stack_delta=0, terminator="none", jump=None,
-                  ok=False, reason=reason)
+    return Effect(
+        steps=[], pops=0, stack_delta=0, terminator="none", jump=None, ok=False, reason=reason
+    )
 
 
 @dataclass
@@ -298,8 +306,11 @@ def build(code: bytes, addr: int) -> Effect:
                 if bits not in (64, 32):
                     raise _Unsupported("8/16-bit register write")
                 left = reg(parent) if bits == 64 else ("and", reg(parent), const(0xFFFFFFFF))
-                value = ("add", left, const(1 if mnemonic == "inc" else MASK64)) \
-                    if mnemonic in ("inc", "dec") else (mnemonic, left)
+                value = (
+                    ("add", left, const(1 if mnemonic == "inc" else MASK64))
+                    if mnemonic in ("inc", "dec")
+                    else (mnemonic, left)
+                )
                 if mask != MASK64:
                     value = ("and", value, const(mask))
                 steps.append(("set", parent, value))
@@ -345,8 +356,7 @@ def build(code: bytes, addr: int) -> Effect:
         if extra % 8:
             return _bad("the gadget moves rsp by less than a word")
         gap = extra // 8
-    return Effect(steps, pops, delta, term, jump, term_addr, ok=True,
-                  stores=stores, gap=gap)
+    return Effect(steps, pops, delta, term, jump, term_addr, ok=True, stores=stores, gap=gap)
 
 
 def _subst(expr, regs: dict[str, tuple]):
@@ -417,7 +427,7 @@ def apply(effect: Effect, regs: dict[str, tuple], slot_base: int) -> dict[str, t
     for step in effect.steps:
         kind = step[0]
         if kind == "pop":
-            value = ("slot", slot_base + step[2])
+            value: tuple = ("slot", slot_base + step[2])
             if step[3] != 64:
                 value = ("and", value, const(0xFFFFFFFF))
             state[step[1]] = value

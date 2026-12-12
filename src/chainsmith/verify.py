@@ -30,11 +30,21 @@ from unicorn.x86_const import (
 )
 
 REGS = {
-    "rax": UC_X86_REG_RAX, "rbx": UC_X86_REG_RBX, "rcx": UC_X86_REG_RCX,
-    "rdx": UC_X86_REG_RDX, "rsi": UC_X86_REG_RSI, "rdi": UC_X86_REG_RDI,
-    "rbp": UC_X86_REG_RBP, "rsp": UC_X86_REG_RSP, "r8": UC_X86_REG_R8,
-    "r9": UC_X86_REG_R9, "r10": UC_X86_REG_R10, "r11": UC_X86_REG_R11,
-    "r12": UC_X86_REG_R12, "r13": UC_X86_REG_R13, "r14": UC_X86_REG_R14,
+    "rax": UC_X86_REG_RAX,
+    "rbx": UC_X86_REG_RBX,
+    "rcx": UC_X86_REG_RCX,
+    "rdx": UC_X86_REG_RDX,
+    "rsi": UC_X86_REG_RSI,
+    "rdi": UC_X86_REG_RDI,
+    "rbp": UC_X86_REG_RBP,
+    "rsp": UC_X86_REG_RSP,
+    "r8": UC_X86_REG_R8,
+    "r9": UC_X86_REG_R9,
+    "r10": UC_X86_REG_R10,
+    "r11": UC_X86_REG_R11,
+    "r12": UC_X86_REG_R12,
+    "r13": UC_X86_REG_R13,
+    "r14": UC_X86_REG_R14,
     "r15": UC_X86_REG_R15,
 }
 
@@ -74,8 +84,7 @@ def verify_chain(chain, goal) -> tuple[bool, str]:
     if chain_size == 0:
         chain_size = PAGE
     if chain_low < high and low < chain_low + chain_size:
-        return False, ("the payload address overlaps the gadget code; "
-                       "choose another --base")
+        return False, ("the payload address overlaps the gadget code; choose another --base")
     emu.mem_map(low, high - low)
     try:
         emu.mem_map(chain_low, chain_size)

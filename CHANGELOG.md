@@ -16,6 +16,28 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [v0.5.0] - 2026-12-12
+
+### Added
+- `explain <id>`: the chain catalogue explains a known chain step by step. Each step
+  shows the requirement it satisfies and why that step fits the requirement.
+  `--json` prints the same details for a tool. An unknown id exits 2 and lists the
+  valid ids.
+- `explain <chain.json>` prints the requirement and the reason for every step of a
+  saved chain.
+- Chain catalogue (new module `catalog.py`): `execve`, `write`, and two new
+  recipes in this release, `mprotect` and `exit`. `explain <id> --chain FILE` says
+  whether a chain fires the recipe, and which requirements it misses.
+- Duplicate primitive check (new module `analysis.py`): two adjacent steps that
+  apply the same primitive to the same register (for example `pop rax ; ret`
+  twice, or `add rax, 4` twice) can be merged. `synth --verbose` and
+  `explain --verbose` print a warning for each pair.
+
+### Changed
+- `explain` now takes a catalogue id or a chain file in the same argument.
+- `cli.py` imports the version from the package instead of keeping its own copy.
+- mypy configuration added; `mypy src` passes.
+
 ## [v0.4.0] - 2026-12-11
 
 ### Added

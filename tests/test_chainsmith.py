@@ -13,9 +13,9 @@ from chainsmith.verify import verify_chain
 
 # pop rax ; ret | pop rdi ; ret | pop rsi ; ret | pop rdx ; ret | pop rbx ; ret
 POPS = b"\x58\xc3" + b"\x5f\xc3" + b"\x5e\xc3" + b"\x5a\xc3" + b"\x5b\xc3"
-ADD_RAX_RBX = b"\x48\x01\xd8\xc3"   # add rax, rbx ; ret
+ADD_RAX_RBX = b"\x48\x01\xd8\xc3"  # add rax, rbx ; ret
 SYSCALL = b"\x0f\x05"
-JMP_RAX = b"\xff\xe0"               # jmp rax
+JMP_RAX = b"\xff\xe0"  # jmp rax
 MOV_EAX_59 = b"\xb8\x3b\x00\x00\x00\xc3"  # mov eax, 0x3b ; ret
 
 
@@ -72,10 +72,12 @@ def test_model_pop_is_a_slot():
 
 def test_chain_satisfies_goal_and_verifies(tmp_path):
     path = sample(tmp_path)
-    chain, message = synthesise(find(load(str(path))),
-                                Goal({"rax": 59, "rdi": ("data", 0), "rsi": 0, "rdx": 0},
-                                     [b"/bin/sh\x00"]),
-                                max_gadgets=5, verifier=verify_chain)
+    chain, message = synthesise(
+        find(load(str(path))),
+        Goal({"rax": 59, "rdi": ("data", 0), "rsi": 0, "rdx": 0}, [b"/bin/sh\x00"]),
+        max_gadgets=5,
+        verifier=verify_chain,
+    )
     assert chain is not None, message
     assert len(chain.gadgets) == 5
     assert chain.gadgets[-1].effect.terminator == "syscall"
@@ -84,8 +86,9 @@ def test_chain_satisfies_goal_and_verifies(tmp_path):
 
 def test_cli_prints_chain(tmp_path, capsys):
     path = sample(tmp_path)
-    assert main(["synth", str(path), "--goal", "rax=59", "--goal", "rdi=0",
-                 "--max-gadgets", "5"]) == 0
+    assert (
+        main(["synth", str(path), "--goal", "rax=59", "--goal", "rdi=0", "--max-gadgets", "5"]) == 0
+    )
     out = capsys.readouterr()
     assert "pop rax ; ret" in out.out
     assert "syscall" in out.out
@@ -117,17 +120,22 @@ def test_cli_no_chain_exit_code(tmp_path, capsys):
 def test_badbytes_make_simple_chain_unsatisfiable(tmp_path):
     # rax=0x10 contains a null byte, and every word must avoid 0x00.
     path = sample(tmp_path)
-    chain, reason = synthesise(find(load(str(path))), Goal({"rax": 0x10}),
-                               max_gadgets=2, badbytes=frozenset({0}))
+    chain, reason = synthesise(
+        find(load(str(path))), Goal({"rax": 0x10}), max_gadgets=2, badbytes=frozenset({0})
+    )
     assert chain is None
     assert "bad bytes" in reason
 
 
 def test_z3_solves_a_register_sum(tmp_path):
     path = sample(tmp_path)
-    chain, reason = synthesise(find(load(str(path))), Goal({"rax": 0x20}),
-                               max_gadgets=4, badbytes=frozenset({0}),
-                               verifier=verify_chain)
+    chain, reason = synthesise(
+        find(load(str(path))),
+        Goal({"rax": 0x20}),
+        max_gadgets=4,
+        badbytes=frozenset({0}),
+        verifier=verify_chain,
+    )
     assert chain is not None, reason
     values = [word for word in chain.words if word not in {g.addr for g in chain.gadgets}]
     used = [g.text for g in chain.gadgets]
@@ -140,8 +148,7 @@ def test_z3_solves_a_register_sum(tmp_path):
 def test_jmp_ending(tmp_path):
     path = sample(tmp_path)
     goal = Goal({"rax": 0x40}, end="jmp", end_reg="rax")
-    chain, reason = synthesise(find(load(str(path))), goal, max_gadgets=3,
-                               verifier=verify_chain)
+    chain, reason = synthesise(find(load(str(path))), goal, max_gadgets=3, verifier=verify_chain)
     assert chain is not None, reason
     assert chain.gadgets[-1].effect.terminator == "jmp"
 
@@ -153,8 +160,9 @@ def test_gadget_that_skips_stack_words(tmp_path):
     gadget = next(g for g in find(load(str(path))) if "add rsp" in g.text)
     assert gadget.effect.gap == 2
     assert gadget.effect.pops == 1
-    chain, message = synthesise(find(load(str(path))), Goal({"rax": 59}),
-                               max_gadgets=3, verifier=verify_chain)
+    chain, message = synthesise(
+        find(load(str(path))), Goal({"rax": 59}), max_gadgets=3, verifier=verify_chain
+    )
     assert chain is not None, message
 
 
@@ -174,8 +182,7 @@ def test_jmp_goal_needs_the_register(tmp_path):
 def test_verifier_rejects_a_tampered_chain(tmp_path):
     path = sample(tmp_path)
     goal = Goal({"rax": 59, "rsi": 0}, [])
-    chain, message = synthesise(find(load(str(path))), goal, max_gadgets=3,
-                                verifier=verify_chain)
+    chain, message = synthesise(find(load(str(path))), goal, max_gadgets=3, verifier=verify_chain)
     assert chain is not None, message
     chain.words[1] = 0x41  # the popped rax no longer matches the goal
     ok, why = verify_chain(chain, goal)
@@ -185,8 +192,24 @@ def test_verifier_rejects_a_tampered_chain(tmp_path):
 
 def test_raw_blob(tmp_path, capsys):
     path = write(tmp_path, "code.bin", POPS + SYSCALL)
-    assert main(["synth", str(path), "--raw", "--code-base", "0x400000", "--base", "0x500000",
-                 "--goal", "rax=59", "--max-gadgets", "2"]) == 0
+    assert (
+        main(
+            [
+                "synth",
+                str(path),
+                "--raw",
+                "--code-base",
+                "0x400000",
+                "--base",
+                "0x500000",
+                "--goal",
+                "rax=59",
+                "--max-gadgets",
+                "2",
+            ]
+        )
+        == 0
+    )
     assert "pop rax ; ret" in capsys.readouterr().out
 
 

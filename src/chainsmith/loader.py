@@ -83,7 +83,7 @@ def _pe64(data: bytes) -> Binary:
     if len(data) < 0x40:
         raise LoadError("PE file is truncated")
     lfanew = struct.unpack_from("<I", data, 0x3C)[0]
-    if lfanew + 24 > len(data) or data[lfanew:lfanew + 4] != b"PE\x00\x00":
+    if lfanew + 24 > len(data) or data[lfanew : lfanew + 4] != b"PE\x00\x00":
         raise LoadError("bad PE signature")
     coff = lfanew + 4
     machine, count = struct.unpack_from("<HH", data, coff)
@@ -174,9 +174,9 @@ def find(binary: Binary, depth: int = 6) -> list[Gadget]:
     engine.detail = True
     found: dict[tuple, Gadget] = {}
     for segment in binary.segments:
-        code = binary.data[segment.offset:segment.offset + segment.size]
+        code = binary.data[segment.offset : segment.offset + segment.size]
         for start in range(len(code)):
-            window = code[start:start + depth * 15]
+            window = code[start : start + depth * 15]
             run = []
             stop_at = None
             for insn in engine.disasm(window, segment.vaddr + start):
@@ -190,7 +190,7 @@ def find(binary: Binary, depth: int = 6) -> list[Gadget]:
                 continue
             addr = run[0].address
             size = stop_at - addr
-            blob = code[start:start + size]
+            blob = code[start : start + size]
             effect = build(blob, addr)
             if not effect.ok:
                 continue
