@@ -1,7 +1,7 @@
 # chainsmith
 
 [![CI](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml)
-[![Coverage: 73%](https://img.shields.io/badge/coverage-73%25-brightgreen.svg?style=flat-square)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml?query=Test)
+[![Coverage: 73%](https://img.shields.io/badge/coverage-87%25-brightgreen.svg?style=flat-square)](https://github.com/noahv10fox-byte/chainsmith/actions/workflows/ci.yml?query=Test)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
@@ -189,6 +189,7 @@ chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
 | `--no-verify` | Skip the emulator. The chain is then **unproven** |
 | `--json` / `--python` | Machine-readable output, or a `p64(...)` payload |
 | `-q, --quiet` | Hide the summary on stderr |
+| `--verbose` | Warn about adjacent steps that repeat one primitive |
 
 Exit codes: `0` chain found, `1` no chain, `2` bad input.
 
@@ -202,6 +203,102 @@ Exit codes: `0` chain found, `1` no chain, `2` bad input.
 
 A `str:` goal puts the bytes in the payload buffer, aligned after the chain, and
 uses that address. The verifier checks the bytes are really in memory.
+
+---
+
+
+## 🔎 Explain
+
+`chainsmith explain` answers "what must be true for this chain?". It reads a
+recipe from the catalogue, or a chain you saved with `synth --json`. Each step
+comes with the requirement it satisfies and why that step fits it.
+
+```sh
+$ chainsmith explain mprotect
+chainsmith: explain chain recipe mprotect: mprotect(page, 0x1000, PROT_READ|PROT_WRITE|PROT_EXEC)
+Requirements: rax=0xa, rdi=any, rsi=0x1000, rdx=0x7, end=syscall
+
+  [0] pop rax ; ret
+      requirement: rax must hold the mprotect syscall number, 0xa
+      why: a pop sets rax in one gadget and does not disturb the other arguments
+  [1] pop rdi ; ret
+      requirement: rdi must point to a page boundary
+      why: pop rdi takes the address from the next chain word, so a str: goal can place the bytes
+  [2] pop rsi ; ret
+      requirement: rsi must hold the length to change, at least one page (0x1000)
+      why: pop rsi takes the value from the next chain word, and the empty value is zero
+  [3] pop rdx ; ret
+      requirement: rdx must be 0x7, the bits for read, write and execute
+      why: pop rdx takes the value from the next chain word, and the empty value is zero
+  [4] syscall
+      requirement: the chain must end on the syscall with rax = 0xa
+      why: the kernel changes the page permissions and returns to the chain
+```
+
+### Catalogue
+
+| Id | Chain | Requirements |
+| --- | --- | --- |
+| `execve` | `execve('/bin/sh', NULL, NULL)` | `rax=0x3b rdi=any rsi=0 rdx=0` |
+| `write` | `write(1, buf, len)` | `rax=0x1 rdi=1 rsi=any rdx=any` |
+| `mprotect` | `mprotect(page, 0x1000, PROT_READ\|PROT_WRITE\|PROT_EXEC)` | `rax=0xa rdi=any rsi=0x1000 rdx=0x7` |
+| `exit` | `exit(0)`: stop the process | `rax=0x3c rdi=0` |
+
+`any` accepts every value, because the chain places that pointer itself.
+
+Two of the recipes are for a second stage. `mprotect` ends on the syscall that
+makes a page readable, writable and executable. `exit` ends on the syscall that
+stops the process, so the chain needs no return address.
+
+### Text and JSON
+
+`explain <id>` prints one block per step. `--json` prints the same data as an
+object with `kind`, `id`, `summary`, `requires`, `end` and `steps`:
+
+```sh
+chainsmith explain exit --json
+```
+
+With a chain file, `explain` shows the requirement each saved step satisfies:
+
+```sh
+chainsmith explain chain.json
+chainsmith explain chain.json --json
+```
+
+`explain <id> --chain chain.json` says whether that chain fires the recipe:
+
+```sh
+$ chainsmith explain execve --chain chain.json
+...
+chain.json does not fire execve: rdi is not set (needs any), rsi is not set (needs 0), rdx is not set (needs 0)
+```
+
+Exit codes: `0` the recipe or the chain was explained, `2` the id is not in the
+catalogue and no file has that name. The message lists the valid ids:
+
+```sh
+$ chainsmith explain nope
+chainsmith: error: no chain recipe or chain file named: nope
+chainsmith: valid ids: execve, exit, mprotect, write
+```
+
+### Repeated primitives
+
+A chain can apply the same primitive to the same register twice in a row. Then
+the second step overwrites the first, or the two steps are one bigger step, so
+one step and its word are dead. `--verbose` warns about every such pair, on
+`synth` and on `explain <chain.json>`:
+
+```sh
+$ chainsmith explain chain.json --verbose
+chainsmith: warning: steps 0 and 1 repeat the primitive 'pop rax' on rax; the two steps can be merged into one and save 2 word(s)
+```
+
+Only adjacent steps count, because a step in between could read the value the
+first one wrote. A `pop` pair says 2 words, because a `pop` also consumes its
+value word. Without `--verbose` the warning stays quiet. `--json` puts the pairs
+in `mergeable`.
 
 ---
 
@@ -264,11 +361,14 @@ python -m pip install -e .[dev]
 python -m pytest -q
 ```
 
-```src/chainsmith/model.py    per-instruction effect and symbolic apply
+```
+src/chainsmith/model.py    per-instruction effect and symbolic apply
 src/chainsmith/loader.py   ELF/PE/raw loader and gadget scan
 src/chainsmith/solve.py    search, z3 constraints, chain assembly
 src/chainsmith/verify.py   Unicorn check
 src/chainsmith/cli.py      command line
+src/chainsmith/catalog.py  chain recipes and the match against a saved chain
+src/chainsmith/analysis.py repeated primitives
 tests/                     small ELF builder + end-to-end tests
 ```
 
