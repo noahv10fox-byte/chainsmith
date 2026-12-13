@@ -16,6 +16,14 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.8.0] - 2026-12-13
+
+### Changed
+
+- When several chains satisfy the goal at the same depth, `synth` now picks the
+  cheapest one (fewest gadgets, then fewest words, then smallest gadgets). This
+  gives a smaller payload instead of the first chain found by traversal order.
+
 ## [v0.7.0] - 2026-12-13
 
 ### Added

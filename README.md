@@ -68,6 +68,7 @@ For glibc comparison, see: <https://github.com/noahv10fox-byte/heapcraft>
 | 🧠 **Model** | Per-instruction effect: writes, reads, stack words, clobbers |
 | 🌳 **Search** | Breadth first over chains, pruned to relevant gadgets |
 | 🧮 **Solve** | z3 finds words that meet the goal and avoid the bad bytes |
+| 💰 **Pick** | When several chains work, pick the cheapest (fewest words, then smaller gadgets) |
 | ✅ **Verify** | Unicorn runs the chain and compares every goal register |
 
 ---
@@ -352,6 +353,19 @@ in `mergeable`.
   instead, and re-checks every model in Python before using it.
 - **Search is exponential.** `--max-gadgets 6` with thousands of gadgets is
   slow. The tool stops at 400,000 states.
+- **Cost choice is local to one depth.** When several chains solve the goal at
+  the same gadget depth, chainsmith picks the one with fewer words and then
+  smaller gadgets. It does not search deeper for a longer but smaller chain.
+
+  Example (raw blob with two gadgets that both set `rax`, one cheap and one with an extra `pop rbx`): the solver picks the 3-word chain, not the 4-word one.
+
+  ```sh
+  $ chainsmith synth two.bin --raw --code-base 0x400000 --base 0x500000 --goal rax=59 --max-gadgets 2 --no-verify
+  chainsmith: 2 gadgets, 3 words, 24 bytes, UNVERIFIED
+  0x0000000000400000  pop rax ; ret
+  0x000000000000003b  value for slot 0
+  0x0000000000400010  syscall
+  ```
 
 ### Performance (measured)
 
@@ -423,7 +437,7 @@ tests/                     small ELF builder + end-to-end tests
 1. Update the version in `pyproject.toml` and `src/chainsmith/__init__.py`.
 2. Add a section to `CHANGELOG.md`.
 3. Commit and push to `main`.
-4. Create and push a tag: `git tag v0.7.0 && git push origin v0.7.0`.
+4. Create and push a tag: `git tag v0.8.0 && git push origin v0.8.0`.
 5. The `release.yml` workflow checks that the tag matches `pyproject.toml`, builds wheel and sdist, and uploads them to the GitHub release.
 
 ## 📄 License

@@ -338,6 +338,11 @@ def synthesise(
     seen = set()
     attempts = 0
     reasons: list[str] = []
+    # All chains that reach the goal at the first depth that has one. We keep
+    # them so the cheapest one (fewest words, then fewest gadgets) wins,
+    # instead of the first one found by traversal order.
+    solutions: list[tuple[Chain, str, int]] = []
+    found_depth: int | None = None
     for _depth in range(max_gadgets):
         following: list[_State] = []
         for state in frontier:
@@ -403,15 +408,31 @@ def synthesise(
                         if not ok:
                             reasons.append(f"chain failed verification: {why}")
                             continue
-                    return (
-                        chain,
+                    message = (
                         f"verified {len(chain.gadgets)} gadgets"
                         if verifier
-                        else f"{len(chain.gadgets)} gadgets",
+                        else f"{len(chain.gadgets)} gadgets"
                     )
+                    solutions.append((chain, message, _depth))
+                    if found_depth is None:
+                        found_depth = _depth
+                    continue
         if len(following) > MAX_LEVEL_STATES:
             following.sort(key=lambda item: (-len(goal.names & set(item.regs)), len(item.words)))
             del following[MAX_LEVEL_STATES:]
+        # Once a depth has produced at least one solution, do not go deeper:
+        # BFS already guarantees that no shorter (in gadgets) chain exists.
+        # Pick the cheapest solution found at this depth and return it.
+        if found_depth is not None and _depth == found_depth:
+            best = min(
+                solutions,
+                key=lambda item: (
+                    len(item[0].gadgets),
+                    len(item[0].words),
+                    sum(g.size for g in item[0].gadgets),
+                ),
+            )
+            return best[0], best[1]
         frontier = following
         if not frontier:
             break
