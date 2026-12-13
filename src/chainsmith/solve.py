@@ -56,6 +56,10 @@ class Chain:
     def size(self) -> int:
         return len(self.words) * 8
 
+    @property
+    def payload_bytes(self) -> int:
+        return len(self.words) * 8 + len(self.data)
+
     def python(self) -> str:
         body = 'payload = b"".join(p64(w) for w in [\n'
         body += "".join(f"    0x{word:016x},\n" for word in self.words)
@@ -430,6 +434,7 @@ def synthesise(
                     len(item[0].gadgets),
                     len(item[0].words),
                     sum(g.size for g in item[0].gadgets),
+                    len(item[0].words) * 8 + len(item[0].data),
                 ),
             )
             return best[0], best[1]

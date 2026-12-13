@@ -16,6 +16,16 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.9.0] - 2026-12-13
+
+### Changed
+
+- `synth --json` now emits `schema_version: 1` and a `cost` object with
+  `gadgets`, `words`, `data_bytes` and `total_bytes`.
+- The CLI prints the total payload size in bytes.
+- When several chains solve the goal at the same depth, the tie-break now
+  also compares the total payload size (chain words plus data).
+
 ## [0.8.0] - 2026-12-13
 
 ### Changed

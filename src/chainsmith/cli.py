@@ -253,6 +253,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.json:
         payload = {
+            "schema_version": 1,
             "file": args.file,
             "format": binary.fmt,
             "base": f"0x{chain.base:x}",
@@ -265,6 +266,12 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "goals": {
                 name: (f"0x{value:x}" if not isinstance(value, tuple) else "data")
                 for name, value in goal.regs.items()
+            },
+            "cost": {
+                "gadgets": len(chain.gadgets),
+                "words": len(chain.words),
+                "data_bytes": len(chain.data),
+                "total_bytes": chain.payload_bytes,
             },
         }
         print(json.dumps(payload, indent=2))
@@ -281,6 +288,12 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             f"{chain.size} bytes, {state}",
             file=sys.stderr,
         )
+        if not args.quiet:
+            print(
+                f"chainsmith: payload {chain.payload_bytes} bytes total "
+                f"({chain.size} chain + {len(chain.data)} data)",
+                file=sys.stderr,
+            )
         if chain.data:
             print(
                 f"chainsmith: data at 0x{chain.data_base:x} ({len(chain.data)} bytes)",

@@ -68,3 +68,52 @@ def test_two_solutions_different_cost_prefers_fewer_words():
     assert chain is not None
     assert [g.text for g in chain.gadgets] == ["pop rax ; ret", "syscall"]
     assert len(chain.words) == 3
+
+
+def test_no_chain_possible():
+    from chainsmith.loader import Gadget
+    from chainsmith.model import build
+    from chainsmith.solve import Goal, synthesise
+
+    end = Gadget(0x3000, b"\x0f\x05", "syscall", build(b"\x0f\x05", 0x3000))
+    chain, message = synthesise([end], Goal({"rax": 1}), max_gadgets=3, base=0x500000)
+    assert chain is None
+    assert "no chain" in message or "cannot set" in message or "no gadget" in message
+
+
+def test_equal_cost():
+    from chainsmith.loader import Gadget
+    from chainsmith.model import build
+    from chainsmith.solve import Goal, synthesise
+
+    g1 = Gadget(0x1000, b"\x58\xc3", "pop rax ; ret", build(b"\x58\xc3", 0x1000))
+    g2 = Gadget(0x2000, b"\x58\xc3", "pop rax ; ret", build(b"\x58\xc3", 0x2000))
+    end = Gadget(0x3000, b"\x0f\x05", "syscall", build(b"\x0f\x05", 0x3000))
+
+    chain, _ = synthesise([g2, g1, end], Goal({"rax": 5}), max_gadgets=3, base=0x500000)
+    assert chain is not None
+    assert chain.gadgets[0].addr == 0x1000
+
+
+def test_start_no_output():
+    from chainsmith.loader import Gadget
+    from chainsmith.model import build
+    from chainsmith.solve import Goal, synthesise
+
+    end = Gadget(0x3000, b"\x0f\x05", "syscall", build(b"\x0f\x05", 0x3000))
+    chain, _message = synthesise([end], Goal({"rax": 1}), max_gadgets=1, base=0x500000)
+    assert chain is None
+
+
+def test_incomplete_data():
+    from chainsmith.loader import Gadget
+    from chainsmith.model import build
+    from chainsmith.solve import Goal, synthesise
+
+    g = Gadget(0x1000, b"\x58\xc3", "pop rax ; ret", build(b"\x58\xc3", 0x1000))
+    end = Gadget(0x3000, b"\x0f\x05", "syscall", build(b"\x0f\x05", 0x3000))
+    goal = Goal(regs={"rax": ("data", 0)}, data=[b"hello"])
+    chain, _ = synthesise([g, end], goal, max_gadgets=3, base=0x500000)
+    assert chain is not None
+    assert chain.data == b"hello"
+    assert chain.payload_bytes == len(chain.words) * 8 + 5
