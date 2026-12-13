@@ -16,6 +16,19 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [v0.7.0] - 2026-12-13
+
+### Added
+- `examples/target` minimal ELF with pop/ret gadgets and `examples/chain.json`.
+- `tests/test_readme_examples.py` runs the README commands (`basic`, `--json`)
+  against `examples/target` and checks the output.
+
+### Changed
+- README examples now use `chainsmith synth examples/target` and match real output.
+
+### Fixed
+- README command examples corrected to include the `synth` subcommand.
+
 ## [v0.6.0] - 2026-12-13
 
 ### Added

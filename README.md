@@ -18,17 +18,17 @@ This is the step after a gadget finder. A finder tells you which gadgets exist.
 result does what you asked.
 
 ```sh
-$ chainsmith ./target --goal rax=59 --goal rdi=str:/bin/sh --goal rsi=0 --goal rdx=0 --max-gadgets 5
+$ chainsmith synth examples/target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5
 chainsmith: 5 gadgets, 9 words, 72 bytes, verified
-0x0000000000001006  pop rax ; ret
+0x0000000000001000  pop rax ; ret
 0x000000000000003b  value for slot 0
-0x0000000000003b  pop rdi ; ret
-0x00000000000050  value for slot 2
+0x0000000000001002  pop rdi ; ret
+0x0000000000000000  value for slot 2
 0x0000000000001004  pop rsi ; ret
 0x0000000000000000  value for slot 4
-0x0000000000001008  pop rdx ; ret
+0x0000000000001006  pop rdx ; ret
 0x0000000000000000  value for slot 6
-0x000000000000100e  syscall
+0x000000000000100a  syscall
 ```
 
 ---
@@ -77,7 +77,7 @@ For glibc comparison, see: <https://github.com/noahv10fox-byte/heapcraft>
 
 ```sh
 python -m pip install .
-chainsmith ./target --goal rax=59 --goal rdi=str:/bin/sh --max-gadgets 5
+chainsmith synth examples/target --goal rax=59 --goal rdi=0 --max-gadgets 5
 ```
 
 Requires Python 3.9+, Capstone, z3-solver and Unicorn.
@@ -89,10 +89,11 @@ live, `--base` is where your payload goes.
 
 ## Cómo interpretar la salida
 
-Ejemplo real de `chainsmith synth` contra un ELF de prueba con gadgets `pop rax ; ret`, `pop rdi ; ret`, `pop rsi ; ret`, `pop rdx ; ret` y `syscall ; ret` (salida de la terminal, no inventada):
+Ejemplo real de `chainsmith synth` contra `examples/target` (un ELF pequeño con gadgets `pop rax/rdi/rsi/rdx ; ret` y `syscall`). Salida de la terminal, no inventada:
 
 ```sh
-$ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5
+$ chainsmith synth examples/target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5
+chainsmith: 5 gadgets, 9 words, 72 bytes, verified
 0x0000000000001000  pop rax ; ret
 0x000000000000003b  value for slot 0
 0x0000000000001002  pop rdi ; ret
@@ -101,20 +102,20 @@ $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max
 0x0000000000000000  value for slot 4
 0x0000000000001006  pop rdx ; ret
 0x0000000000000000  value for slot 6
-0x0000000000001008  syscall
+0x000000000000100a  syscall
 ```
 
 How to read it (line by line):
 - `0x0000000000001000  pop rax ; ret` is a gadget address. The CPU jumps there and runs that gadget.
 - `0x000000000000003b  value for slot 0` is the 8-byte value that `pop rax` reads from the stack. Here it is `59` (`0x3b`), the value the goal asked for.
 - The next pairs work the same way: `pop rdi` reads `0`, `pop rsi` reads `0`, `pop rdx` reads `0`.
-- `0x0000000000001008  syscall` is the final gadget. It has no slot after it.
+- `0x000000000000100a  syscall` is the final gadget. It has no slot after it.
 - A line like `chainsmith: no chain: cannot set rdi from the gadgets found` means the build failed. The text after `no chain:` names the missing requirement or the reason.
 
 ```sh
-$ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5 --json
+$ chainsmith synth examples/target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5 --json
 {
-  "file": "target",
+  "file": "examples/target",
   "format": "ELF",
   "base": "0x400000",
   "size": 72,
@@ -128,7 +129,7 @@ $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max
     "0x0000000000000000",
     "0x0000000000001006",
     "0x0000000000000000",
-    "0x0000000000001008"
+    "0x000000000000100a"
   ],
   "data_base": null,
   "data": "",
@@ -150,7 +151,7 @@ $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max
       "text": "pop rdx ; ret"
     },
     {
-      "addr": "0x0000000000001008",
+      "addr": "0x000000000000100a",
       "text": "syscall"
     }
   ],
@@ -422,7 +423,7 @@ tests/                     small ELF builder + end-to-end tests
 1. Update the version in `pyproject.toml` and `src/chainsmith/__init__.py`.
 2. Add a section to `CHANGELOG.md`.
 3. Commit and push to `main`.
-4. Create and push a tag: `git tag v0.6.0 && git push origin v0.6.0`.
+4. Create and push a tag: `git tag v0.7.0 && git push origin v0.7.0`.
 5. The `release.yml` workflow checks that the tag matches `pyproject.toml`, builds wheel and sdist, and uploads them to the GitHub release.
 
 ## 📄 License
