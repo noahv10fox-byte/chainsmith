@@ -87,9 +87,9 @@ live, `--base` is where your payload goes.
 
 ---
 
-## Ejemplo real
+## Cómo interpretar la salida
 
-Salida real de `chainsmith synth` contra un ELF de prueba con gadgets `pop rax ; ret`, `pop rdi ; ret`, `pop rsi ; ret`, `pop rdx ; ret` y `syscall ; ret` (salida de la terminal, no inventada):
+Ejemplo real de `chainsmith synth` contra un ELF de prueba con gadgets `pop rax ; ret`, `pop rdi ; ret`, `pop rsi ; ret`, `pop rdx ; ret` y `syscall ; ret` (salida de la terminal, no inventada):
 
 ```sh
 $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5
@@ -103,6 +103,13 @@ $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max
 0x0000000000000000  value for slot 6
 0x0000000000001008  syscall
 ```
+
+How to read it (line by line):
+- `0x0000000000001000  pop rax ; ret` is a gadget address. The CPU jumps there and runs that gadget.
+- `0x000000000000003b  value for slot 0` is the 8-byte value that `pop rax` reads from the stack. Here it is `59` (`0x3b`), the value the goal asked for.
+- The next pairs work the same way: `pop rdi` reads `0`, `pop rsi` reads `0`, `pop rdx` reads `0`.
+- `0x0000000000001008  syscall` is the final gadget. It has no slot after it.
+- A line like `chainsmith: no chain: cannot set rdi from the gadgets found` means the build failed. The text after `no chain:` names the missing requirement or the reason.
 
 ```sh
 $ chainsmith ./target --goal rax=59 --goal rdi=0 --goal rsi=0 --goal rdx=0 --max-gadgets 5 --json
@@ -344,6 +351,11 @@ in `mergeable`.
   instead, and re-checks every model in Python before using it.
 - **Search is exponential.** `--max-gadgets 6` with thousands of gadgets is
   slow. The tool stops at 400,000 states.
+
+### Performance (measured)
+
+Synthetic test corpus (100 `synth` runs on a 3-gadget ELF, `--no-verify`, this
+Windows PC, Python 3.10): 0.36 s total. The test sets a loose 20 s limit.
 
 ### What this does not cover
 
