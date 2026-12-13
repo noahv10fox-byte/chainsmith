@@ -417,6 +417,14 @@ src/chainsmith/analysis.py repeated primitives
 tests/                     small ELF builder + end-to-end tests
 ```
 
+## Publicar una versión
+
+1. Update the version in `pyproject.toml` and `src/chainsmith/__init__.py`.
+2. Add a section to `CHANGELOG.md`.
+3. Commit and push to `main`.
+4. Create and push a tag: `git tag v0.6.0 && git push origin v0.6.0`.
+5. The `release.yml` workflow checks that the tag matches `pyproject.toml`, builds wheel and sdist, and uploads them to the GitHub release.
+
 ## 📄 License
 
 MIT. See [LICENSE](LICENSE).

@@ -16,6 +16,20 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [v0.6.0] - 2026-12-13
+
+### Added
+- CLI failure-message tests: unbuildable chains (missing register, wrong value,
+  impossible goal), `explain --chain` on a chain that does not fire, with exact
+  messages and exit codes.
+- Performance guard test: 100 synthetic chains under 20 s (measured 0.36 s).
+- README section "Como interpretar la salida" with a real commented example.
+- Release workflow triggered by `v*` tags (wheel + sdist via `python -m build`,
+  published with `softprops/action-gh-release` and `GITHUB_TOKEN`).
+
+### Changed
+- Version bumped to 0.6.0.
+
 ## [v0.5.0] - 2026-12-12
 
 ### Added
