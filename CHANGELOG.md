@@ -16,6 +16,14 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.14.0] - 2026-12-14
+
+### Added
+- `chainsmith synth --output PATH` (or `-o PATH`) writes the raw payload
+  bytes (chain words + data, little-endian) to a file. The JSON report adds
+  an `output` field with the path (`null` when unused). Nothing is written
+  when no chain is found.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

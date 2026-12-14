@@ -335,6 +335,20 @@ in `mergeable`.
 
 ---
 
+## Writing the payload to a file
+
+`--output PATH` (or `-o PATH`) writes the raw payload bytes (chain words plus
+data, little-endian) to a file. The JSON report adds an `output` field with the
+path (or `null` when not used). Nothing is written when no chain is found.
+
+```sh
+$ chainsmith synth examples/target --goal rax=59 --goal rdi=0 --max-gadgets 5 -o payload.bin
+```
+
+Limits: the file contains only the chain and data bytes; it does not include
+gadget addresses or a loader. Use `--python` for a pwntools-style snippet.
+
+
 ## Gadget offsets
 
 The JSON report now includes, for each gadget, its `offset` in the input file

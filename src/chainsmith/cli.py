@@ -132,6 +132,12 @@ def _build_parser() -> argparse.ArgumentParser:
     main_parser.add_argument("--json", action="store_true", help="machine-readable output")
     main_parser.add_argument("--python", action="store_true", help="print a p64(... ) payload")
     main_parser.add_argument(
+        "--output",
+        "-o",
+        metavar="PATH",
+        help="write the raw payload bytes (chain words + data) to this file",
+    )
+    main_parser.add_argument(
         "-q", "--quiet", action="store_true", help="hide the summary on stderr"
     )
     main_parser.add_argument(
@@ -259,6 +265,10 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if args.verbose:
         _warn_duplicates([gadget.text for gadget in chain.gadgets])
 
+    payload_bytes = b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
+    if args.output:
+        Path(args.output).write_bytes(payload_bytes)
+
     if args.json:
         payload = {
             "schema_version": 1,
@@ -280,6 +290,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 name: (f"0x{value:x}" if not isinstance(value, tuple) else "data")
                 for name, value in goal.regs.items()
             },
+            "output": args.output,
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),
