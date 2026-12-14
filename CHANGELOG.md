@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.12.0] - 2026-12-14
+
+### Added
+- `chainsmith synth` accepts several files to combine gadgets (for example the
+  binary and libc). The JSON report adds `files` and `formats` and keeps `file`
+  as the first input (`schema_version` stays `1`).
+
 ## [0.11.0] - 2026-12-14
 
 ### Added

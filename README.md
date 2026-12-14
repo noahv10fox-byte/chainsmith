@@ -466,3 +466,15 @@ PY
 Limits: an empty gadget list, a gadget that does not end in `ret` (or a
 `jmp` without its target register), or an out-of-range offset still fail with
 a clear message.
+
+## Multiple binaries
+
+Pass several files to `synth` to combine their gadgets (for example the main
+binary plus libc):
+
+```sh
+$ chainsmith synth ./binary ./libc.so.6 --goal rax=59 --end syscall --json
+```
+
+The JSON report carries `file` (the first), `files` (all of them) and
+`formats`. Gadgets from every file are searched together.

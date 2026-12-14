@@ -247,3 +247,38 @@ def test_main_synth_python_output(capsys, tmp_path):
     if result == 0:
         out = capsys.readouterr().out
         assert "p64" in out
+
+
+def test_main_synth_multi_file_reports_files(capsys, tmp_path):
+    import json
+
+    from chainsmith.cli import _build_parser, _main_synth
+
+    a = tmp_path / "a.bin"
+    b = tmp_path / "b.bin"
+    a.write_bytes(b"\xc3" * 8)
+    b.write_bytes(b"\xc3" * 8)
+    parser = _build_parser()
+    args = parser.parse_args(
+        [
+            "synth",
+            str(a),
+            str(b),
+            "--goal",
+            "rax=59",
+            "--depth",
+            "2",
+            "--raw",
+            "--json",
+            "--base",
+            "0x500000",
+            "--code-base",
+            "0x400000",
+        ]
+    )
+    result = _main_synth(args, parser)
+    if result == 0:
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["files"] == [str(a), str(b)]
+        assert "formats" in payload
+        assert payload["file"] == str(a)

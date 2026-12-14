@@ -66,7 +66,9 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     main_parser = subparsers.add_parser("synth", help="Synthesise a chain from goals")
-    main_parser.add_argument("file", help="x86-64 ELF, PE or raw code blob")
+    main_parser.add_argument(
+        "file", nargs="+", help="x86-64 ELF, PE or raw code blob (several allowed)"
+    )
     main_parser.add_argument(
         "--goal",
         action="append",
@@ -215,13 +217,17 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if args.raw and base == code_base:
         parser.error("--base and --code-base must differ: the payload cannot sit on the code")
 
-    try:
-        binary = load(args.file, raw_base=code_base if args.raw else None)
-    except LoadError as exc:
-        print(f"chainsmith: {exc}", file=sys.stderr)
-        return 2
+    binaries = []
+    for path in args.file:
+        try:
+            binaries.append(load(path, raw_base=code_base if args.raw else None))
+        except LoadError as exc:
+            print(f"chainsmith: {exc}", file=sys.stderr)
+            return 2
 
-    gadgets = find(binary, depth=args.depth)
+    gadgets = []
+    for binary in binaries:
+        gadgets.extend(find(binary, depth=args.depth))
     if not gadgets:
         print("chainsmith: no usable gadget found", file=sys.stderr)
         return 1
@@ -245,7 +251,9 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if chain is None:
         if not args.quiet:
             print(f"chainsmith: no chain: {message}", file=sys.stderr)
-            print(f"chainsmith: {len(gadgets)} usable gadgets in {binary.fmt}", file=sys.stderr)
+            print(
+                f"chainsmith: {len(gadgets)} usable gadgets in {binaries[0].fmt}", file=sys.stderr
+            )
         return 1
 
     if args.verbose:
@@ -254,8 +262,10 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if args.json:
         payload = {
             "schema_version": 1,
-            "file": args.file,
-            "format": binary.fmt,
+            "file": args.file[0],
+            "files": args.file,
+            "formats": [b.fmt for b in binaries],
+            "format": binaries[0].fmt,
             "base": f"0x{chain.base:x}",
             "size": chain.size,
             "verified": verifier is not None,
