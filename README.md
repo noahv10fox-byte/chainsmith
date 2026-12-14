@@ -335,6 +335,20 @@ in `mergeable`.
 
 ---
 
+## Chain endings
+
+By default the chain ends with a syscall. `--end ret` (or `pivot`, or
+`jmp:REG`) changes the final gadget so the chain can return to a controlled
+address or move the stack:
+
+```sh
+$ chainsmith synth target --goal rax=59 --goal rdi=0 --end ret --max-gadgets 5
+```
+
+Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
+synthesis fails with "no gadget ends in ret". Verification emulates the chain
+and stops on the terminator.
+
 ## Writing the payload to a file
 
 `--output PATH` (or `-o PATH`) writes the raw payload bytes (chain words plus

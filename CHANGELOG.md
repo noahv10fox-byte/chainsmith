@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.15.0] - 2026-12-14
+
+### Added
+- `chainsmith synth --end ret` builds a chain that ends with a `ret`
+  gadget, so it returns to a controlled address or hands off to the next
+  stage. Verification emulates and stops on the terminator.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added
