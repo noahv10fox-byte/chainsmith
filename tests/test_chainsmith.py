@@ -51,9 +51,11 @@ def test_model_rejects_unmodelled_instruction():
     assert not effect.ok
 
 
-def test_model_rejects_stack_reset():
-    effect = build(b"\xc9\xc3", 0x1000)  # leave ; ret
-    assert not effect.ok
+def test_model_supports_leave_pivot():
+    effect = build(bytes([0xC9, 0xC3]), 0x1000)  # leave ; ret
+    assert effect.ok
+    assert effect.terminator == "pivot"
+    assert effect.pivot
 
 
 def test_model_zero_extends_32bit_write():

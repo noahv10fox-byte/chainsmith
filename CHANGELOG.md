@@ -16,6 +16,20 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.10.0] - 2026-12-14
+
+### Added
+
+- `leave; ret` gadgets are now modelled as a stack-pivot ending. Use
+  `--end pivot` to build a chain that ends with a pivot gadget.
+- `schema_version: 1` is already present in synth JSON output (documented).
+
+### Notes
+
+- `leave; ret` is modelled only as a pivot terminator. The emulator may not
+  reproduce a full pivoted stack layout; use `--no-verify` when the pivot target
+  is outside the mapped chain.
+
 ## [0.9.0] - 2026-12-13
 
 ### Changed

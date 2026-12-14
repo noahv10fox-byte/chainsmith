@@ -343,8 +343,8 @@ in `mergeable`.
   pool of 2,000 relevant gadgets. A 690 KB DLL (kernel32) takes about 18 s. A 2 MB
   DLL with 5,000 distinct gadget effects does not fit: lower `--depth` or give
   fewer goals.
-- **Modelled instructions only.** Memory reads (`mov rax, [rbx]`), `leave`,
-  `push`, `popf`, string ops and SSE are rejected. That keeps the model honest.
+- **Modelled instructions only.** Memory reads (`mov rax, [rbx]`), `push`, `popf`, string ops and SSE are
+  rejected. `leave; ret` is supported as a stack-pivot ending (`--end pivot`).
 - **No memory goals.** You cannot ask for "write X at Y" yet.
 - **Bad bytes apply to solved words.** Gadget addresses are fixed by the binary.
   Use `--badbytes-all` to drop gadgets whose address contains a bad byte.
@@ -437,7 +437,7 @@ tests/                     small ELF builder + end-to-end tests
 1. Update the version in `pyproject.toml` and `src/chainsmith/__init__.py`.
 2. Add a section to `CHANGELOG.md`.
 3. Commit and push to `main`.
-4. Create and push a tag: `git tag v0.9.0 && git push origin v0.9.0`.
+4. Create and push a tag: `git tag v0.10.0 && git push origin v0.10.0`.
 5. The `release.yml` workflow checks that the tag matches `pyproject.toml`, builds wheel and sdist, and uploads them to the GitHub release.
 
 ## 📄 License

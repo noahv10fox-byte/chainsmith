@@ -78,7 +78,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--end",
         default="syscall",
         metavar="ENDING",
-        help="syscall (default) or jmp:REG to end with a register branch",
+        help="syscall (default), pivot, or jmp:REG to end with a register branch",
     )
     main_parser.add_argument(
         "--max-gadgets",

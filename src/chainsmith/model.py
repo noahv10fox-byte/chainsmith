@@ -51,7 +51,7 @@ for _i in range(8, 16):
     _add(f"r{_i}", (f"r{_i}", 64), (f"r{_i}d", 32), (f"r{_i}w", 16), (f"r{_i}b", 8))
 
 FLAGS_ONLY = frozenset({"cmp", "test", "bt", "clc", "stc", "cmc", "nop", "pause"})
-CANARY = frozenset({"std", "cld", "push", "popf", "popfq", "leave", "enter"})
+CANARY = frozenset({"std", "cld", "push", "popf", "popfq", "enter"})
 
 
 def const(value: int) -> tuple:
@@ -99,6 +99,7 @@ def effect_key(effect: Effect) -> tuple:
         effect.jump,
         effect.stores,
         effect.gap,
+        effect.pivot,
     )
 
 
@@ -123,6 +124,8 @@ class Effect:
     stores: bool = False
     # Filler words the gadget skips with `add rsp, N` before its `ret`.
     gap: int = 0
+    # True when the gadget pivots the stack (e.g. `leave; ret`).
+    pivot: bool = False
 
     @property
     def writes(self) -> set[str]:
@@ -229,12 +232,16 @@ def build(code: bytes, addr: int) -> Effect:
     jump = None
     term_addr = 0
     stores = False
+    pivot = False
 
     for insn in _CS.disasm(code, addr):
         mnemonic = insn.mnemonic
         ops = insn.operands
         try:
             if mnemonic in FLAGS_ONLY:
+                continue
+            if mnemonic == "leave":
+                pivot = True
                 continue
             if mnemonic in CANARY:
                 raise _Unsupported(f"{mnemonic} changes the stack in a way the model rejects")
@@ -251,7 +258,10 @@ def build(code: bytes, addr: int) -> Effect:
             if mnemonic == "ret":
                 if ops:  # ret imm16 also pops its operand
                     delta += ops[0].imm
-                term, term_addr = "ret", insn.address
+                if pivot:
+                    term, term_addr = "pivot", insn.address
+                else:
+                    term, term_addr = "ret", insn.address
                 delta += 8
                 break
             if mnemonic in ("retf", "iret", "iretd", "iretq"):
@@ -356,7 +366,9 @@ def build(code: bytes, addr: int) -> Effect:
         if extra % 8:
             return _bad("the gadget moves rsp by less than a word")
         gap = extra // 8
-    return Effect(steps, pops, delta, term, jump, term_addr, ok=True, stores=stores, gap=gap)
+    return Effect(
+        steps, pops, delta, term, jump, term_addr, ok=True, stores=stores, gap=gap, pivot=pivot
+    )
 
 
 def _subst(expr, regs: dict[str, tuple]):
