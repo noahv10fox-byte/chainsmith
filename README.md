@@ -349,6 +349,17 @@ Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
 
+## Payload bytes in JSON
+
+The JSON report now includes `payload_hex`: the full payload (chain words plus
+data, little-endian) as a hex string, ready to paste into an exploit:
+
+```json
+{
+  "payload_hex": "00000000004000000700000000000000..."
+}
+```
+
 ## Writing the payload to a file
 
 `--output PATH` (or `-o PATH`) writes the raw payload bytes (chain words plus

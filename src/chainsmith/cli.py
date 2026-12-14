@@ -291,6 +291,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 for name, value in goal.regs.items()
             },
             "output": args.output,
+            "payload_hex": payload_bytes.hex(),
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),

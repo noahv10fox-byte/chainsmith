@@ -16,6 +16,12 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.16.0] - 2026-12-14
+
+### Added
+- The JSON report now includes `payload_hex`: the full payload (chain words
+  plus data, little-endian) as a hex string, ready to paste into an exploit.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added
