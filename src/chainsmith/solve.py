@@ -349,6 +349,66 @@ def synthesise(
     # instead of the first one found by traversal order.
     solutions: list[tuple[Chain, str, int]] = []
     found_depth: int | None = None
+
+    def _try_final(state: _State, ending, depth: int) -> None:
+        nonlocal attempts, found_depth
+        if ending in state.used:
+            return
+        if len(state.used) + 1 > max_gadgets:
+            return
+        if ending.effect.terminator == "jmp" and goal.end_reg not in state.regs:
+            return
+        slot = len(state.words) + 1
+        final_regs = apply(ending.effect, state.regs, slot)
+        if final_regs is None:
+            return
+        if _loses_progress(state.regs, final_regs, goal.names, start.regs):
+            return
+        final_words = state.words + _emit(ending, slot)
+        final_state = _State(final_regs, final_words, (*state.used, ending))
+        if not goal.names.issubset(final_state.regs):
+            missing = sorted(goal.names - set(final_state.regs))
+            reasons.append(f"cannot set {', '.join(missing)} from the gadgets found")
+            return
+        attempts += 1
+        blob, data_base, offsets = _data_layout(goal, base, len(final_words))
+        solved_goal = Goal(
+            {
+                name: (data_base + offsets[value[1]] if isinstance(value, tuple) else value)
+                for name, value in goal.regs.items()
+            },
+            goal.data,
+            goal.end,
+            goal.end_reg,
+        )
+        words_out, why = _solve_words(final_state, solved_goal, data_base, badbytes)
+        if words_out is None:
+            reasons.append(f"solver: {why}")
+            return
+        chain = Chain(base, words_out, list(final_state.used), blob, data_base, goal)
+        if verifier is not None:
+            ok, why = verifier(chain, solved_goal)
+            if not ok:
+                reasons.append(f"chain failed verification: {why}")
+                return
+        message = (
+            f"verified {len(chain.gadgets)} gadgets"
+            if verifier
+            else f"{len(chain.gadgets)} gadgets"
+        )
+        if found_depth is None:
+            found_depth = depth
+        if found_depth == depth:
+            solutions.append((chain, message, attempts))
+
+    # A chain may be a single final gadget.
+    for ending in finals:
+        _try_final(start, ending, 0)
+    if solutions:
+        solutions.sort(key=lambda item: (len(item[0].words), len(item[0].gadgets)))
+        chain, message, _ = solutions[0]
+        return chain, message
+
     for _depth in range(max_gadgets):
         following: list[_State] = []
         for state in frontier:
@@ -373,56 +433,9 @@ def synthesise(
                 if len(seen) > MAX_STATES:
                     return None, "state limit reached; lower --max-gadgets or --depth"
                 for ending in finals:
-                    if ending in candidate.used:
-                        continue
-                    if len(candidate.used) + 1 > max_gadgets:
-                        continue
-                    if ending.effect.terminator == "jmp" and goal.end_reg not in candidate.regs:
-                        continue
-                    slot = len(words) + 1
-                    final_regs = apply(ending.effect, candidate.regs, slot)
-                    if final_regs is None:
-                        continue
-                    if _loses_progress(candidate.regs, final_regs, goal.names, start.regs):
-                        continue
-                    final_words = words + _emit(ending, slot)
-                    final_state = _State(final_regs, final_words, (*candidate.used, ending))
-                    if not goal.names.issubset(final_state.regs):
-                        missing = sorted(goal.names - set(final_state.regs))
-                        reasons.append(f"cannot set {', '.join(missing)} from the gadgets found")
-                        continue
-                    attempts += 1
-                    blob, data_base, offsets = _data_layout(goal, base, len(final_words))
-                    solved_goal = Goal(
-                        {
-                            name: (
-                                data_base + offsets[value[1]] if isinstance(value, tuple) else value
-                            )
-                            for name, value in goal.regs.items()
-                        },
-                        goal.data,
-                        goal.end,
-                        goal.end_reg,
-                    )
-                    words_out, why = _solve_words(final_state, solved_goal, data_base, badbytes)
-                    if words_out is None:
-                        reasons.append(f"solver: {why}")
-                        continue
-                    chain = Chain(base, words_out, list(final_state.used), blob, data_base, goal)
-                    if verifier is not None:
-                        ok, why = verifier(chain, solved_goal)
-                        if not ok:
-                            reasons.append(f"chain failed verification: {why}")
-                            continue
-                    message = (
-                        f"verified {len(chain.gadgets)} gadgets"
-                        if verifier
-                        else f"{len(chain.gadgets)} gadgets"
-                    )
-                    solutions.append((chain, message, _depth))
-                    if found_depth is None:
-                        found_depth = _depth
-                    continue
+                    _try_final(candidate, ending, _depth)
+                    if found_depth is not None and found_depth < _depth:
+                        break
         if len(following) > MAX_LEVEL_STATES:
             following.sort(key=lambda item: (-len(goal.names & set(item.regs)), len(item.words)))
             del following[MAX_LEVEL_STATES:]

@@ -39,7 +39,7 @@ def test_gadget_for_wrong_register_is_not_used():
     chain, message = synthesise([wrong, end], Goal({"rax": 5}), max_gadgets=3, base=0x500000)
 
     assert chain is None
-    assert message == "no chain within the limit"
+    assert message == "cannot set rax from the gadgets found"
 
 
 def test_no_solution_when_goal_impossible():

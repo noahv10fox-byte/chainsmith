@@ -16,6 +16,16 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.11.0] - 2026-12-14
+
+### Added
+- Single-gadget chains: a final gadget alone can satisfy a goal that needs no
+  registers (e.g. registers already set, just fire `syscall`).
+- `synthesise` now tries a chain of one final gadget before searching deeper.
+
+### Changed
+- Failure messages report missing registers from a lone final gadget.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

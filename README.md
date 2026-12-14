@@ -443,3 +443,26 @@ tests/                     small ELF builder + end-to-end tests
 ## 📄 License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Single-gadget chains
+
+A chain can now be a single final gadget when the goal needs no registers.
+Example: registers already set, just fire `syscall`.
+
+```sh
+$ python - <<'PY'
+from chainsmith.loader import Gadget
+from chainsmith.model import build
+from chainsmith.solve import Goal, synthesise
+
+end = Gadget(0x3000, b"\x0f\x05", "syscall", build(b"\x0f\x05", 0x3000))
+chain, msg = synthesise([end], Goal({}, end="syscall"), max_gadgets=1, base=0x500000)
+print(msg, chain.words)
+PY
+1 gadgets [12288]
+```
+
+Limits: an empty gadget list, a gadget that does not end in `ret` (or a
+`jmp` without its target register), or an out-of-range offset still fail with
+a clear message.
