@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.13.0] - 2026-12-14
+
+### Added
+- Each gadget in the JSON report now includes `offset` (byte index in the
+  input file of the gadget's first instruction). `offset` is `null` when the
+  address does not map to a file byte. (`schema_version` stays `1`.)
+
 ## [0.12.0] - 2026-12-14
 
 ### Added

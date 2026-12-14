@@ -272,7 +272,10 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "words": [f"0x{word:016x}" for word in chain.words],
             "data_base": f"0x{chain.data_base:x}" if chain.data else None,
             "data": chain.data.hex(),
-            "gadgets": [{"addr": f"0x{g.addr:016x}", "text": g.text} for g in chain.gadgets],
+            "gadgets": [
+                {"addr": f"0x{g.addr:016x}", "offset": g.offset, "text": g.text}
+                for g in chain.gadgets
+            ],
             "goals": {
                 name: (f"0x{value:x}" if not isinstance(value, tuple) else "data")
                 for name, value in goal.regs.items()

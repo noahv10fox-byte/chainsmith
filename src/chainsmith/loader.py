@@ -140,13 +140,16 @@ def load(path: str, raw_base: int | None = None) -> Binary:
 class Gadget:
     """A gadget: address, bytes, text and its modelled effect."""
 
-    __slots__ = ("addr", "code", "effect", "text")
+    __slots__ = ("addr", "code", "effect", "offset", "text")
 
-    def __init__(self, addr: int, code: bytes, text: str, effect: Effect):
+    def __init__(
+        self, addr: int, code: bytes, text: str, effect: Effect, offset: int | None = None
+    ):
         self.addr = addr
         self.code = code
         self.text = text
         self.effect = effect
+        self.offset = offset
 
     @property
     def size(self) -> int:
@@ -200,5 +203,5 @@ def find(binary: Binary, depth: int = 6) -> list[Gadget]:
             # Keep one gadget per distinct effect: the shortest, then the lowest
             # address. Interchangeable gadgets only make the search larger.
             if current is None or (len(blob), addr) < (current.size, current.addr):
-                found[key] = Gadget(addr, blob, text, effect)
+                found[key] = Gadget(addr, blob, text, effect, segment.offset + start)
     return sorted(found.values(), key=lambda gadget: (gadget.addr, gadget.text))

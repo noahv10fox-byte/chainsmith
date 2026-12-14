@@ -137,22 +137,27 @@ $ chainsmith synth examples/target --goal rax=59 --goal rdi=0 --goal rsi=0 --goa
   "gadgets": [
     {
       "addr": "0x0000000000001000",
+      "offset": 64,
       "text": "pop rax ; ret"
     },
     {
       "addr": "0x0000000000001002",
+      "offset": 66,
       "text": "pop rdi ; ret"
     },
     {
       "addr": "0x0000000000001004",
+      "offset": 68,
       "text": "pop rsi ; ret"
     },
     {
       "addr": "0x0000000000001006",
+      "offset": 70,
       "text": "pop rdx ; ret"
     },
     {
       "addr": "0x000000000000100a",
+      "offset": 74,
       "text": "syscall"
     }
   ],
@@ -329,6 +334,19 @@ in `mergeable`.
    fails is dropped and the search continues.
 
 ---
+
+## Gadget offsets
+
+The JSON report now includes, for each gadget, its `offset` in the input file
+(byte index of the gadget's first instruction). It is `null` when the gadget
+address does not map to any file byte (for example a raw blob loaded at a
+virtual address, or an address outside every segment). Useful to locate or patch
+the gadget in the binary.
+
+Limits: offsets are per-gadget and reflect the first instruction only; a gadget
+that spans a segment boundary is not reported. Raw blobs use 0-based file
+offsets.
+
 
 
 ## 📏 Limits
