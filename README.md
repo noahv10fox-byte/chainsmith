@@ -349,6 +349,26 @@ Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
 
+## Padding before the chain
+
+`--pad N` adds `N` bytes (`0x41`) before the chain. Use it to fill the offset
+to the return address so the output is ready to send.
+
+```sh
+$ chainsmith synth ./blob --raw --code-base 0x400000 --base 0x500000 --goal rax=1 --max-gadgets 2 --pad 16 --json
+```
+
+```json
+{
+  "pad": 16,
+  "cost": {"total_bytes": 40},
+  "payload_hex": "4141414141414141414141414141414100004000..."
+}
+```
+
+Limits: padding is always byte `0x41`. The padding is included in
+`payload_hex`, in `--output` and in `cost.total_bytes`.
+
 ## Bad bytes
 
 The synthesiser now honours `--badbytes` (it was parsed but ignored before).

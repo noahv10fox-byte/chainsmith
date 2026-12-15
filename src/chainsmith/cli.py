@@ -138,6 +138,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="write the raw payload bytes (chain words + data) to this file",
     )
     main_parser.add_argument(
+        "--pad",
+        type=int,
+        default=0,
+        metavar="N",
+        help="prepend N bytes (0x41) before the chain (default: 0)",
+    )
+    main_parser.add_argument(
         "-q", "--quiet", action="store_true", help="hide the summary on stderr"
     )
     main_parser.add_argument(
@@ -277,10 +284,13 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             )
         return 1
 
+    if args.pad < 0:
+        parser.error("--pad must not be negative")
     if args.verbose:
         _warn_duplicates([gadget.text for gadget in chain.gadgets])
 
-    payload_bytes = b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
+    pad = b"A" * args.pad
+    payload_bytes = pad + b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
     if args.output:
         Path(args.output).write_bytes(payload_bytes)
 
@@ -308,18 +318,28 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "output": args.output,
             "payload_hex": payload_bytes.hex(),
             "bad_bytes": [f"0x{b:02x}" for b in sorted(badbytes)],
+            "pad": args.pad,
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),
                 "data_bytes": len(chain.data),
-                "total_bytes": chain.payload_bytes,
+                "total_bytes": len(payload_bytes),
             },
         }
         print(json.dumps(payload, indent=2))
         return 0
 
     if args.python:
-        print(chain.python())
+        text = chain.python()
+        if args.pad:
+            text = (
+                "pad = b'A' * "
+                + str(args.pad)
+                + "\n"
+                + chain.python().replace("payload = b", "chain = b", 1)
+                + "\npayload = pad + chain"
+            )
+        print(text)
         return 0
 
     if not args.quiet:

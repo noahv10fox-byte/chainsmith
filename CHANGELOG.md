@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.18.0] - 2026-12-14
+
+### Added
+- `--pad N` prepends `N` bytes (`0x41`) before the chain. The padding is
+  included in `payload_hex`, `--output` and `cost.total_bytes`. JSON reports
+  the `pad` value.
+
 ## [0.17.0] - 2026-12-14
 
 ### Fixed
