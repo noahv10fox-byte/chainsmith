@@ -202,6 +202,11 @@ chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
 | `--allow-stores` | Also use gadgets that write memory |
 | `--no-verify` | Skip the emulator. The chain is then **unproven** |
 | `--json` / `--python` | Machine-readable output, or a `p64(...)` payload |
+| `--output PATH` | Write the raw payload bytes to a file |
+| `--pad N` | Prepend `N` bytes (`0x41`) before the chain |
+| `--align` | Prepend one plain `ret` gadget for 16-byte stack alignment |
+| `--max-bytes N` | Fail when the final payload is larger than `N` bytes |
+| `--suffix HEX` | Append raw hex bytes after the payload |
 | `-q, --quiet` | Hide the summary on stderr |
 | `--verbose` | Warn about adjacent steps that repeat one primitive |
 
@@ -352,7 +357,7 @@ and stops on the terminator.
 ## Payload size limit
 
 `--max-bytes N` fails when the final payload is larger than `N` bytes. The
-count includes `--pad`, `--align` and the data bytes.
+count includes `--pad`, `--align`, the data bytes and `--suffix`.
 
 ```sh
 $ chainsmith synth ./blob --raw --code-base 0x400000 --base 0x500000 --goal rax=1 --max-gadgets 2 --max-bytes 16
@@ -361,6 +366,37 @@ chainsmith: payload is 24 bytes, over --max-bytes 16
 
 Limit: this checks the final payload size only. It does not search for a
 shorter chain.
+
+## Suffix bytes
+
+`--suffix HEX` appends raw hex bytes after the payload (after the chain words
+and the data). Use it to place a function address or a next-stage pointer right
+after the chain.
+
+```sh
+$ python -c "open('/tmp/sfx.bin','wb').write(bytes.fromhex('58c30f05'))"
+$ chainsmith synth /tmp/sfx.bin --raw --code-base 0x400000 --base 0x500000 --goal rax=59 --max-gadgets 2 --suffix deadbeef --json
+```
+
+```json
+{
+  "payload_hex": "00004000000000003b000000000000000200400000000000deadbeef",
+  "suffix_hex": "deadbeef",
+  "cost": {
+    "gadgets": 2,
+    "words": 3,
+    "data_bytes": 0,
+    "total_bytes": 28
+  }
+}
+```
+
+The JSON field `suffix_hex` is `null` when no suffix is used (`schema_version`
+stays `1`).
+
+Limits: the suffix is appended as given; it is not checked against
+`--badbytes`. The bytes are counted in `cost.total_bytes`, in `--max-bytes` and
+in `--output`.
 
 ## Stack alignment
 
@@ -428,7 +464,8 @@ does not rewrite a gadget that contains a bad byte in its bytes.
 ## Payload bytes in JSON
 
 The JSON report now includes `payload_hex`: the full payload (chain words plus
-data, little-endian) as a hex string, ready to paste into an exploit:
+data, and any `--suffix` bytes, little-endian) as a hex string, ready to paste
+into an exploit:
 
 ```json
 {
@@ -439,7 +476,7 @@ data, little-endian) as a hex string, ready to paste into an exploit:
 ## Writing the payload to a file
 
 `--output PATH` (or `-o PATH`) writes the raw payload bytes (chain words plus
-data, little-endian) to a file. The JSON report adds an `output` field with the
+data, and any `--suffix` bytes, little-endian) to a file. The JSON report adds an `output` field with the
 path (or `null` when not used). Nothing is written when no chain is found.
 
 ```sh

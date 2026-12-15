@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.21.0] - 2026-12-15
+
+### Added
+- `--suffix HEX` appends raw hex bytes after the payload (after chain words and
+  data). The suffix is included in `payload_hex`, `--output`, `cost.total_bytes`
+  and the `--max-bytes` check. JSON reports `suffix_hex` (or `null`).
+
 ## [0.20.0] - 2026-12-14
 
 ### Added

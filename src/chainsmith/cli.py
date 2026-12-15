@@ -157,6 +157,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="fail when the payload is larger than N bytes",
     )
     main_parser.add_argument(
+        "--suffix",
+        metavar="HEX",
+        help="append raw hex bytes after the payload, for example deadbeef",
+    )
+    main_parser.add_argument(
         "-q", "--quiet", action="store_true", help="hide the summary on stderr"
     )
     main_parser.add_argument(
@@ -298,6 +303,15 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.pad < 0:
         parser.error("--pad must not be negative")
+    suffix_bytes = b""
+    if args.suffix:
+        raw = args.suffix.replace(",", " ").replace("0x", "").replace(" ", "")
+        if len(raw) % 2 != 0:
+            parser.error("--suffix must be an even number of hex digits")
+        try:
+            suffix_bytes = bytes.fromhex(raw)
+        except ValueError:
+            parser.error("--suffix must be hex bytes, for example deadbeef")
     if args.verbose:
         _warn_duplicates([gadget.text for gadget in chain.gadgets])
 
@@ -326,7 +340,11 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         align_addr = ret.addr
     pad = b"A" * args.pad
     payload_bytes = (
-        pad + align_word + b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
+        pad
+        + align_word
+        + b"".join(word.to_bytes(8, "little") for word in chain.words)
+        + chain.data
+        + suffix_bytes
     )
     if args.max_bytes is not None and args.max_bytes < 0:
         parser.error("--max-bytes must not be negative")
@@ -367,6 +385,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "align": bool(args.align),
             "align_gadget": f"0x{align_addr:x}" if align_addr is not None else None,
             "max_bytes": args.max_bytes,
+            "suffix_hex": suffix_bytes.hex() if suffix_bytes else None,
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),
@@ -379,14 +398,19 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.python:
         text = chain.python()
-        if args.pad:
-            text = (
-                "pad = b'A' * "
-                + str(args.pad)
-                + "\n"
-                + chain.python().replace("payload = b", "chain = b", 1)
-                + "\npayload = pad + chain"
-            )
+        if args.pad or suffix_bytes:
+            base = chain.python().replace("payload = b", "chain = b", 1)
+            parts = []
+            expr = "chain"
+            if args.pad:
+                parts.append("pad = b'A' * " + str(args.pad))
+                expr = "pad + " + expr
+            parts.append(base)
+            if suffix_bytes:
+                parts.append(f"suffix = bytes.fromhex('{suffix_bytes.hex()}')")
+                expr = expr + " + suffix"
+            parts.append(f"payload = {expr}")
+            text = "\n".join(parts)
         print(text)
         return 0
 
