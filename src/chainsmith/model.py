@@ -429,13 +429,19 @@ def _fold(kind: str, a: int, b: int) -> int:
     raise ValueError(f"unknown operation {kind!r}")
 
 
-def apply(effect: Effect, regs: dict[str, tuple], slot_base: int) -> dict[str, tuple] | None:
-    """Run the effect on a symbolic register file.
+def apply_full(
+    effect: Effect,
+    regs: dict[str, tuple],
+    slot_base: int,
+    stores: tuple = (),
+) -> tuple[dict[str, tuple], tuple] | None:
+    """Run the effect on a symbolic register file and keep its memory stores.
 
-    `slot_base` is the index of the first stack word this gadget consumes.
-    Returns None when the gadget reads a register whose value is unknown.
+    Each store becomes `(address_expr, size_in_bytes, value_expr)`. Returns
+    None when the gadget reads a register whose value is unknown.
     """
     state = dict(regs)
+    new_stores = tuple(stores)
     for step in effect.steps:
         kind = step[0]
         if kind == "pop":
@@ -452,8 +458,11 @@ def apply(effect: Effect, regs: dict[str, tuple], slot_base: int) -> dict[str, t
             for name in step[1]:
                 state.pop(name, None)
         elif kind == "store":
-            if _subst(step[1], state) is None or _subst(step[3], state) is None:
+            address = _subst(step[1], state)
+            value = _subst(step[3], state)
+            if address is None or value is None:
                 return None
+            new_stores = (*new_stores, (address, step[2], value))
         elif kind == "swap":
             left = _subst(reg(step[1]), state)
             right = _subst(reg(step[2]), state)
@@ -461,4 +470,14 @@ def apply(effect: Effect, regs: dict[str, tuple], slot_base: int) -> dict[str, t
                 return None
             state[step[1]] = right
             state[step[2]] = left
-    return state
+    return state, new_stores
+
+
+def apply(effect: Effect, regs: dict[str, tuple], slot_base: int) -> dict[str, tuple] | None:
+    """Run the effect on a symbolic register file.
+
+    `slot_base` is the index of the first stack word this gadget consumes.
+    Returns None when the gadget reads a register whose value is unknown.
+    """
+    result = apply_full(effect, regs, slot_base)
+    return result[0] if result is not None else None

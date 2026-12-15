@@ -91,6 +91,22 @@ def verify_chain(chain, goal) -> tuple[bool, str]:
         emu.mem_map(STACK_ADDR, STACK_SIZE)
     except UcError as exc:
         return False, f"cannot map memory: {exc}"
+    mapped = [
+        (low, high),
+        (chain_low, chain_low + chain_size),
+        (STACK_ADDR, STACK_ADDR + STACK_SIZE),
+    ]
+    for address in goal.writes:
+        first = _align(address)
+        last = _align(address + 7)
+        for page in range(first, last + PAGE, PAGE):
+            if any(start <= page < end for start, end in mapped):
+                continue
+            try:
+                emu.mem_map(page, PAGE)
+            except UcError as exc:
+                return False, f"cannot map memory for goal write: {exc}"
+            mapped.append((page, page + PAGE))
 
     for gadget in chain.gadgets:
         emu.mem_write(gadget.addr, gadget.code)
@@ -116,6 +132,14 @@ def verify_chain(chain, goal) -> tuple[bool, str]:
         actual = emu.reg_read(index)
         if actual != (int(expected) & 0xFFFFFFFFFFFFFFFF):
             return False, f"{name} is 0x{actual:x}, expected 0x{int(expected):x}"
+
+    for address, expected in goal.writes.items():
+        try:
+            actual = int.from_bytes(emu.mem_read(address, 8), "little")
+        except UcError as exc:
+            return False, f"cannot read memory at 0x{address:x}: {exc}"
+        if actual != (int(expected) & 0xFFFFFFFFFFFFFFFF):
+            return False, (f"memory at 0x{address:x} is 0x{actual:x}, expected 0x{int(expected):x}")
 
     for index, part in enumerate(goal.data):
         address = chain.data_base + sum(len(item) for item in goal.data[:index])

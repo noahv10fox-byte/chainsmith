@@ -6,7 +6,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
 _Threshold: `--cov-fail-under=85` (coverage minus 2)_  
-_Version: 0.22.0_
+_Version: 0.23.0_
 
 > **Build a ROP/JOP chain from a goal, then prove it in an emulator.**
 
@@ -191,7 +191,7 @@ chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
 
 | Option | Meaning |
 | --- | --- |
-| `--goal REG=VALUE` | A register the chain must set. Repeat it. `VALUE` is a number or `str:TEXT` |
+| `--goal REG=VALUE` | A register value (`rax=59`, `rdi=str:TEXT`) or a 64-bit memory write (`mem:ADDR=VALUE`). Repeat it |
 | `--end syscall` | End on a syscall (default) |
 | `--end jmp:REG` | End on a register branch through `REG` |
 | `--end call:REG` | End on a call through `REG` (JOP) |
@@ -201,7 +201,7 @@ chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
 | `--badbytes-all` | Also drop gadgets whose own address has a bad byte |
 | `--base ADDR` | Where the payload is placed (default `0x400000`) |
 | `--code-base ADDR` | Where a `--raw` blob lives (default `0x400000`) |
-| `--allow-stores` | Also use gadgets that write memory |
+| `--allow-stores` | Also use gadgets that write memory (implied by `mem:` goals) |
 | `--no-verify` | Skip the emulator. The chain is then **unproven** |
 | `--json` / `--python` | Machine-readable output, or a `p64(...)` payload |
 | `--output PATH` | Write the raw payload bytes to a file |
@@ -224,6 +224,37 @@ Exit codes: `0` chain found, `1` no chain, `2` bad input.
 
 A `str:` goal puts the bytes in the payload buffer, aligned after the chain, and
 uses that address. The verifier checks the bytes are really in memory.
+
+### Memory goals
+
+`--goal mem:ADDR=VALUE` asks the chain to store a 64-bit `VALUE` at `ADDR`.
+Store gadgets are allowed automatically for a memory goal, and the z3 solver
+constrains both the store address and the value. Unicorn maps the target page,
+runs the store, and checks the 8 bytes at `ADDR` after the chain.
+
+```sh
+$ python -c "open('/tmp/mem.bin','wb').write(bytes.fromhex('58c35bc3488918c30f05'))"
+$ chainsmith synth /tmp/mem.bin --raw --code-base 0x400000 --base 0x500000 \
+    --goal mem:0x600000=0x1122334455667788 --max-gadgets 4
+chainsmith: 4 gadgets, 6 words, 48 bytes, verified
+chainsmith: payload 48 bytes total (48 chain + 0 data)
+0x0000000000400000  pop rax ; ret
+0x0000000000600000  value for slot 0
+0x0000000000400002  pop rbx ; ret
+0x1122334455667788  value for slot 2
+0x0000000000400004  mov qword ptr [rax], rbx ; ret
+0x0000000000400008  syscall
+```
+
+`--json` adds `memory_goals` as a list of `{"addr": "0x...", "value": "0x..."}`
+(empty when the goal has no memory writes). `schema_version` stays `1`. A memory
+goal can be combined with register goals and with `--badbytes`.
+
+Limits: only 8-byte stores are modelled by `mem:` goals. A 4-byte store such as
+`mov dword ptr [rax], ebx ; ret` fails with `no 8-byte store writes memory at
+0x...`. The verifier maps the target page so the store can run, and it does not
+check whether that page is writable in the real process. Memory loads are still
+not modelled.
 
 ---
 
@@ -547,7 +578,9 @@ offsets.
   fewer goals.
 - **Modelled instructions only.** Memory reads (`mov rax, [rbx]`), `push`, `popf`, string ops and SSE are
   rejected. `leave; ret` is supported as a stack-pivot ending (`--end pivot`).
-- **No memory goals.** You cannot ask for "write X at Y" yet.
+- **Memory goals are 64-bit stores only.** `--goal mem:ADDR=VALUE` needs an
+  8-byte store gadget; 4-byte and smaller stores are not modelled yet. Memory
+  loads are still rejected.
 - **Bad bytes apply to solved words.** Gadget addresses are fixed by the binary.
   Use `--badbytes-all` to drop gadgets whose address contains a bad byte.
 - **Search may miss chains.** z3-solver 5.5.0 reports `unsat` for some

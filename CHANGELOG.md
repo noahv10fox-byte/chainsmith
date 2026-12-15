@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.23.0] - 2026-12-15
+
+### Added
+- `--goal mem:ADDR=VALUE` asks the chain to store a 64-bit value at a memory
+  address. Store gadgets are allowed automatically for memory goals, the z3
+  solver constrains both the store address and value, and Unicorn verification
+  maps the target page and checks the written bytes. JSON reports add
+  `memory_goals` (empty when unused) and `schema_version` stays 1. Only 8-byte
+  stores are modelled by this goal.
+
 ## [0.22.0] - 2026-12-15
 
 ### Added
