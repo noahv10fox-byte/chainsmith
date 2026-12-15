@@ -48,7 +48,7 @@ def _parse_goal_value(value: str) -> object:
     if value.lower().startswith("str:"):
         return value
     try:
-        return int(value)
+        return int(value, 0)
     except ValueError:
         return value
 
@@ -80,7 +80,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--end",
         default="syscall",
         metavar="ENDING",
-        help="syscall (default), ret, pivot, or jmp:REG to end with a register branch",
+        help="syscall (default), ret, pivot, jmp:REG or call:REG to end with a register branch",
     )
     main_parser.add_argument(
         "--max-gadgets",
@@ -225,7 +225,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                     goal_regs[name] = value
                 else:
                     try:
-                        goal_regs[name] = int(value)
+                        goal_regs[name] = int(value, 0)
                     except ValueError:
                         goal_regs[name] = value
             else:
@@ -279,6 +279,9 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     goal.end = args.end
     if args.end.startswith("jmp:"):
         goal.end_reg = args.end[4:].lower()
+    elif args.end.startswith("call:"):
+        goal.end = "call"
+        goal.end_reg = args.end[5:].lower()
 
     verifier = None if args.no_verify else verify_chain
 
@@ -399,13 +402,13 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if args.python:
         text = chain.python()
         if args.pad or suffix_bytes:
-            base = chain.python().replace("payload = b", "chain = b", 1)
+            chain_code = chain.python().replace("payload = b", "chain = b", 1)
             parts = []
             expr = "chain"
             if args.pad:
                 parts.append("pad = b'A' * " + str(args.pad))
                 expr = "pad + " + expr
-            parts.append(base)
+            parts.append(chain_code)
             if suffix_bytes:
                 parts.append(f"suffix = bytes.fromhex('{suffix_bytes.hex()}')")
                 expr = expr + " + suffix"
