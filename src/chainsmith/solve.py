@@ -313,12 +313,12 @@ def synthesise(
     """Return (chain, message). The message explains a failure."""
     if max_gadgets < 1:
         return None, "max_gadgets must be at least 1"
-    if goal.end not in ("syscall", "jmp", "pivot", "ret"):
+    if goal.end not in ("syscall", "jmp", "call", "pivot", "ret"):
         return None, f"unknown chain ending {goal.end!r}"
 
     usable = [g for g in gadgets if g.effect.ok and (allow_stores or not g.effect.stores)]
     finals = [g for g in usable if g.effect.terminator == goal.end]
-    if goal.end == "jmp":
+    if goal.end in ("jmp", "call"):
         finals = [g for g in finals if g.effect.jump == goal.end_reg]
     elif goal.end == "syscall":
         finals = [g for g in finals if g.effect.terminator == "syscall"]
@@ -358,7 +358,7 @@ def synthesise(
             return
         if len(state.used) + 1 > max_gadgets:
             return
-        if ending.effect.terminator == "jmp" and goal.end_reg not in state.regs:
+        if ending.effect.terminator in ("jmp", "call") and goal.end_reg not in state.regs:
             return
         slot = len(state.words) + 1
         final_regs = apply(ending.effect, state.regs, slot)

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.22.0] - 2026-12-15
+
+### Added
+- `--end call:REG` builds a chain that ends on a `call REG` gadget (JOP).
+  `synthesise()` accepts `end="call"` with `end_reg`, filters call gadgets by
+  target register, and fails with `no gadget ends in call through REG` when
+  none match. Verification stops at the call instruction.
+
+### Fixed
+- `mypy src` error in `cli.py` caused by reusing the `base` variable for the
+  `--python` snippet text.
+- `--goal` now parses hexadecimal values such as `0x1000`, as the README
+  documents (previously the hex text was kept and verification failed).
+
 ## [v0.1.0] - 2026-12-10
 
 ### Added

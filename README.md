@@ -5,7 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-_Threshold: `--cov-fail-under=85` (coverage minus 2)_
+_Threshold: `--cov-fail-under=85` (coverage minus 2)_  
+_Version: 0.22.0_
 
 > **Build a ROP/JOP chain from a goal, then prove it in an emulator.**
 
@@ -193,6 +194,7 @@ chainsmith ./gadgets.bin --raw --code-base 0x400000 --base 0x7ffffffde000 \
 | `--goal REG=VALUE` | A register the chain must set. Repeat it. `VALUE` is a number or `str:TEXT` |
 | `--end syscall` | End on a syscall (default) |
 | `--end jmp:REG` | End on a register branch through `REG` |
+| `--end call:REG` | End on a call through `REG` (JOP) |
 | `--max-gadgets N` | Longest chain, including the final gadget (default 4) |
 | `--depth N` | Longest gadget in instructions (default 6) |
 | `--badbytes BYTES` | No solved word may contain these bytes, e.g. `00,0a` |
@@ -342,9 +344,9 @@ in `mergeable`.
 
 ## Chain endings
 
-By default the chain ends with a syscall. `--end ret` (or `pivot`, or
-`jmp:REG`) changes the final gadget so the chain can return to a controlled
-address or move the stack:
+By default the chain ends with a syscall. `--end ret` (or `pivot`,
+`jmp:REG`, or `call:REG`) changes the final gadget so the chain can return to a
+controlled address, move the stack, branch, or call a target:
 
 ```sh
 $ chainsmith synth target --goal rax=59 --goal rdi=0 --end ret --max-gadgets 5
@@ -353,6 +355,36 @@ $ chainsmith synth target --goal rax=59 --goal rdi=0 --end ret --max-gadgets 5
 Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
+
+## Call endings
+
+`--end call:REG` ends the chain on a `call REG` gadget, for JOP-style chains.
+The target register must already hold a value (usually set by a goal):
+
+```sh
+$ python -c "open('/tmp/call.bin','wb').write(bytes.fromhex('58c3ffd0'))"
+$ chainsmith synth /tmp/call.bin --raw --code-base 0x400000 --base 0x500000 \
+    --goal rax=0x401000 --end call:rax --max-gadgets 2 --json
+```
+
+```json
+{
+  "verified": true,
+  "words": [
+    "0x0000000000400000",
+    "0x0000000000401000",
+    "0x0000000000400002"
+  ],
+  "gadgets": [
+    {"addr": "0x0000000000400000", "offset": 0, "text": "pop rax ; ret"},
+    {"addr": "0x0000000000400002", "offset": 2, "text": "call rax"}
+  ]
+}
+```
+
+Limits: `call:REG` needs a gadget that ends in `call REG` and a chain that sets
+`REG`; otherwise synthesis fails with "no gadget ends in call through REG".
+Verification stops at the call instruction, so the callee is not emulated.
 
 ## Payload size limit
 
