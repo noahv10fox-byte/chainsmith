@@ -349,6 +349,29 @@ Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
 
+## Bad bytes
+
+The synthesiser now honours `--badbytes` (it was parsed but ignored before).
+Pass a comma or space separated list of hex bytes and the chain and payload
+avoid them:
+
+```sh
+$ chainsmith synth ./target --goal rax=59 --badbytes 00,0a
+chainsmith: 4 gadgets, 5 words, 40 bytes, verified
+```
+
+When no chain fits the bad bytes, the tool says so:
+
+```sh
+$ chainsmith synth ./target --goal rax=59 --badbytes ff
+chainsmith: no chain: solver: no value assignment satisfies the goal and the bad bytes
+```
+
+The JSON report lists them under `bad_bytes`.
+
+Limits: `--badbytes` filters both gadget addresses and the solved words; it
+does not rewrite a gadget that contains a bad byte in its bytes.
+
 ## Payload bytes in JSON
 
 The JSON report now includes `payload_hex`: the full payload (chain words plus

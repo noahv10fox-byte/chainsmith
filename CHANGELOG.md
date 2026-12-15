@@ -16,6 +16,15 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.17.0] - 2026-12-14
+
+### Fixed
+- `--badbytes` is now actually applied: it was parsed but never passed to the
+  synthesiser. Gadget addresses and solved words now avoid the given bytes.
+
+### Added
+- JSON report includes `bad_bytes` listing the filtered bytes.
+
 ## [0.16.0] - 2026-12-14
 
 ### Added

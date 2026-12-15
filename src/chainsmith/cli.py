@@ -218,6 +218,20 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         print("chainsmith: error: invalid base address", file=sys.stderr)
         return 2
 
+    badbytes: frozenset[int] = frozenset()
+    if args.badbytes:
+        try:
+            parts = args.badbytes.replace(",", " ").split()
+            badbytes = frozenset(int(p, 16) for p in parts)
+        except ValueError:
+            print(
+                "chainsmith: error: invalid --badbytes (use hex bytes, e.g. 00,0a)", file=sys.stderr
+            )
+            return 2
+        if any(b < 0 or b > 255 for b in badbytes):
+            print("chainsmith: error: --badbytes values must be 0..255", file=sys.stderr)
+            return 2
+
     if base < 0 or base > 0xFFFFFFFFFFFFF000:
         parser.error("--base is out of range")
     if args.raw and base == code_base:
@@ -249,6 +263,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         goal,
         max_gadgets=args.max_gadgets,
         base=base,
+        badbytes=badbytes,
         allow_stores=args.allow_stores,
         filter_addresses=args.badbytes_all,
         verifier=verifier,
@@ -292,6 +307,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             },
             "output": args.output,
             "payload_hex": payload_bytes.hex(),
+            "bad_bytes": [f"0x{b:02x}" for b in sorted(badbytes)],
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),
