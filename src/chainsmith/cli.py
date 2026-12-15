@@ -15,6 +15,7 @@ from chainsmith import __version__
 from chainsmith.analysis import Duplicate, duplicate_primitives
 from chainsmith.catalog import Recipe, get_recipe, match, recipe_ids
 from chainsmith.loader import LoadError, find, load
+from chainsmith.model import MASK64
 from chainsmith.solve import Goal, synthesise
 from chainsmith.verify import verify_chain
 
@@ -74,7 +75,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="REG=VALUE",
-        help="required register value, for example rax=59 or rdi=str:/bin/sh",
+        help="register value (rax=59, rdi=str:/bin/sh) or memory write (mem:ADDR=VALUE)",
     )
     main_parser.add_argument(
         "--end",
@@ -116,7 +117,7 @@ def _build_parser() -> argparse.ArgumentParser:
     main_parser.add_argument(
         "--allow-stores",
         action="store_true",
-        help="also use gadgets that write memory",
+        help="also use gadgets that write memory (implied by mem: goals)",
     )
     main_parser.add_argument(
         "--badbytes-all",
@@ -216,12 +217,23 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     """Synthesise and verify a chain."""
     try:
         goal_regs = {}
+        memory_goals = {}
         for a in args.goal:
+            if a.startswith("mem:") and "=" not in a:
+                raise ValueError("memory goal needs mem:ADDR=VALUE")
             if "=" in a:
                 parts = a.split("=", 1)
                 name = parts[0]
                 value = parts[1]
-                if value.lower().startswith("str:"):
+                if name.startswith("mem:"):
+                    if value.lower().startswith("str:"):
+                        raise ValueError("memory goal value must be a number")
+                    address = int(name[4:], 0)
+                    written = int(value, 0)
+                    if not 0 <= address <= MASK64 or not 0 <= written <= MASK64:
+                        raise ValueError("memory goal out of range")
+                    memory_goals[address] = written
+                elif value.lower().startswith("str:"):
                     goal_regs[name] = value
                 else:
                     try:
@@ -230,7 +242,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                         goal_regs[name] = value
             else:
                 goal_regs[a] = a
-        goal = Goal(regs=goal_regs)
+        goal = Goal(regs=goal_regs, writes=memory_goals)
     except (ValueError, IndexError):
         print("chainsmith: error: invalid --goal format", file=sys.stderr)
         return 2
@@ -381,6 +393,10 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 name: (f"0x{value:x}" if not isinstance(value, tuple) else "data")
                 for name, value in goal.regs.items()
             },
+            "memory_goals": [
+                {"addr": f"0x{address:x}", "value": f"0x{value:x}"}
+                for address, value in sorted(goal.writes.items())
+            ],
             "output": args.output,
             "payload_hex": payload_bytes.hex(),
             "bad_bytes": [f"0x{b:02x}" for b in sorted(badbytes)],

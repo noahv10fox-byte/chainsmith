@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from z3 import BitVec, BitVecVal, Solver, sat
+from z3 import And, BitVec, BitVecVal, Or, Solver, sat
 
-from .model import MASK64, apply
+from .model import MASK64, apply_full
 
 MAX_STATES = 400_000
 # A real DLL has thousands of gadgets. Only the shortest ones that write a goal
@@ -29,7 +29,8 @@ class Goal:
     """What the chain must achieve.
 
     regs maps a register name to an int, or ("data", index) for a pointer to a
-    blob in `data`. end is "syscall" or "jmp"; for "jmp" the chain ends with a
+    blob in `data`. writes maps a target address to the 64-bit value that must
+    be stored there. end is "syscall" or "jmp"; for "jmp" the chain ends with a
     register branch through `end_reg`.
     """
 
@@ -37,6 +38,7 @@ class Goal:
     data: list[bytes] = field(default_factory=list)
     end: str = "syscall"
     end_reg: str | None = None
+    writes: dict[int, int] = field(default_factory=dict)
 
     @property
     def names(self) -> set[str]:
@@ -74,6 +76,7 @@ class _State:
     regs: dict
     words: tuple
     used: tuple
+    stores: tuple = ()
 
 
 def _key(value) -> str:
@@ -81,7 +84,11 @@ def _key(value) -> str:
 
 
 def _sig(state: _State) -> tuple:
-    return (tuple(sorted((name, _key(value)) for name, value in state.regs.items())), state.words)
+    return (
+        tuple(sorted((name, _key(value)) for name, value in state.regs.items())),
+        state.words,
+        state.stores,
+    )
 
 
 def _goal_int(value: object) -> int:
@@ -129,8 +136,8 @@ def _loses_progress(parent: dict, child: dict, goals: set[str], original: dict) 
     return False
 
 
-def _relevant(gadgets: list, goals: set[str]) -> list:
-    """Keep gadgets that can write a goal register, or a register they read."""
+def _relevant(gadgets: list, goals: set[str], want_stores: bool = False) -> list:
+    """Keep gadgets that can write a goal register or store, and their inputs."""
     wanted = set(goals)
     keep: list = []
     changed = True
@@ -139,7 +146,7 @@ def _relevant(gadgets: list, goals: set[str]) -> list:
         for gadget in gadgets:
             if gadget.effect.terminator != "ret" or gadget in keep:
                 continue
-            if gadget.effect.writes & wanted:
+            if (gadget.effect.writes & wanted) or (want_stores and gadget.effect.stores):
                 keep.append(gadget)
                 wanted |= gadget.effect.reads
                 changed = True
@@ -247,6 +254,24 @@ def _solve_words(
             solver.add(_z3(state.regs[name], slots) == BitVecVal(target & MASK64, 64))
         except ValueError:
             return None, f"{name} depends on a memory load"
+    for address, expected in goal.writes.items():
+        candidates = [store for store in state.stores if store[1] == 8]
+        if not candidates:
+            return None, f"no 8-byte store writes memory at 0x{address:x}"
+        clauses = []
+        for store_address, _size, store_value in candidates:
+            try:
+                clauses.append(
+                    And(
+                        _z3(store_address, slots) == BitVecVal(address & MASK64, 64),
+                        _z3(store_value, slots) == BitVecVal(expected & MASK64, 64),
+                    )
+                )
+            except ValueError:
+                continue
+        if not clauses:
+            return None, f"the store for 0x{address:x} depends on a memory load"
+        solver.add(Or(*clauses))
     if solver.check() != sat:
         suffix = " and the bad bytes" if badbytes else ""
         return None, f"no value assignment satisfies the goal{suffix}"
@@ -265,6 +290,21 @@ def _solve_words(
         target = data_base if isinstance(expected, tuple) else _goal_int(expected)
         if _eval(state.regs[name], values) != (target & MASK64):
             return None, f"the model for {name} does not reach the goal"
+    for address, expected in goal.writes.items():
+        matched = False
+        for store_address, size, store_value in state.stores:
+            if size != 8:
+                continue
+            try:
+                actual_address = _eval(store_address, values) & MASK64
+                actual_value = _eval(store_value, values) & MASK64
+            except ValueError:
+                continue
+            if actual_address == (address & MASK64) and actual_value == (expected & MASK64):
+                matched = True
+                break
+        if not matched:
+            return None, f"the model does not write memory at 0x{address:x}"
     out = []
     for word in state.words:
         out.append(values[word[1]] if isinstance(word, tuple) else word)
@@ -316,7 +356,9 @@ def synthesise(
     if goal.end not in ("syscall", "jmp", "call", "pivot", "ret"):
         return None, f"unknown chain ending {goal.end!r}"
 
-    usable = [g for g in gadgets if g.effect.ok and (allow_stores or not g.effect.stores)]
+    usable = [
+        g for g in gadgets if g.effect.ok and (allow_stores or goal.writes or not g.effect.stores)
+    ]
     finals = [g for g in usable if g.effect.terminator == goal.end]
     if goal.end in ("jmp", "call"):
         finals = [g for g in finals if g.effect.jump == goal.end_reg]
@@ -337,8 +379,18 @@ def synthesise(
         if not finals:
             return None, "every gadget address contains a bad byte"
 
-    pool = [g for g in _relevant(usable, goal.names) if not _useless_constant(g, goal)]
-    pool.sort(key=lambda g: (0 if g.effect.writes & goal.names else 1, g.size, g.addr))
+    pool = [
+        g
+        for g in _relevant(usable, goal.names, bool(goal.writes))
+        if not _useless_constant(g, goal)
+    ]
+    pool.sort(
+        key=lambda g: (
+            0 if (g.effect.writes & goal.names) or (goal.writes and g.effect.stores) else 1,
+            g.size,
+            g.addr,
+        )
+    )
     pool = pool[:MAX_POOL]
 
     start = _State({}, (), ())
@@ -361,13 +413,14 @@ def synthesise(
         if ending.effect.terminator in ("jmp", "call") and goal.end_reg not in state.regs:
             return
         slot = len(state.words) + 1
-        final_regs = apply(ending.effect, state.regs, slot)
-        if final_regs is None:
+        applied = apply_full(ending.effect, state.regs, slot, state.stores)
+        if applied is None:
             return
+        final_regs, final_stores = applied
         if _loses_progress(state.regs, final_regs, goal.names, start.regs):
             return
         final_words = state.words + _emit(ending, slot)
-        final_state = _State(final_regs, final_words, (*state.used, ending))
+        final_state = _State(final_regs, final_words, (*state.used, ending), final_stores)
         if not goal.names.issubset(final_state.regs):
             missing = sorted(goal.names - set(final_state.regs))
             reasons.append(f"cannot set {', '.join(missing)} from the gadgets found")
@@ -382,6 +435,7 @@ def synthesise(
             goal.data,
             goal.end,
             goal.end_reg,
+            goal.writes,
         )
         words_out, why = _solve_words(final_state, solved_goal, data_base, badbytes)
         if words_out is None:
@@ -418,15 +472,16 @@ def synthesise(
                 if len(state.used) + 1 > max_gadgets:
                     continue
                 slot_base = len(state.words) + 1
-                regs = apply(gadget.effect, state.regs, slot_base)
-                if regs is None:
+                applied = apply_full(gadget.effect, state.regs, slot_base, state.stores)
+                if applied is None:
                     continue
+                regs, stores = applied
                 # A gadget that destroys a value the chain already set only
                 # wastes a slot. Do not expand it.
                 if _loses_progress(state.regs, regs, goal.names, start.regs):
                     continue
                 words = state.words + _emit(gadget, slot_base)
-                candidate = _State(regs, words, (*state.used, gadget))
+                candidate = _State(regs, words, (*state.used, gadget), stores)
                 key = _sig(candidate)
                 if key in seen:
                     continue
