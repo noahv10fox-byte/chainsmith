@@ -16,6 +16,12 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.20.0] - 2026-12-14
+
+### Added
+- `--max-bytes N` fails when the final payload is larger than `N` bytes. JSON
+  reports `max_bytes`.
+
 ## [0.19.0] - 2026-12-14
 
 ### Added

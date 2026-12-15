@@ -349,6 +349,19 @@ Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
 
+## Payload size limit
+
+`--max-bytes N` fails when the final payload is larger than `N` bytes. The
+count includes `--pad`, `--align` and the data bytes.
+
+```sh
+$ chainsmith synth ./blob --raw --code-base 0x400000 --base 0x500000 --goal rax=1 --max-gadgets 2 --max-bytes 16
+chainsmith: payload is 24 bytes, over --max-bytes 16
+```
+
+Limit: this checks the final payload size only. It does not search for a
+shorter chain.
+
 ## Stack alignment
 
 `--align` prepends one plain `ret` gadget before the chain. Use it when the

@@ -150,6 +150,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="prepend one plain ret gadget for 16-byte stack alignment",
     )
     main_parser.add_argument(
+        "--max-bytes",
+        type=int,
+        default=None,
+        metavar="N",
+        help="fail when the payload is larger than N bytes",
+    )
+    main_parser.add_argument(
         "-q", "--quiet", action="store_true", help="hide the summary on stderr"
     )
     main_parser.add_argument(
@@ -321,6 +328,14 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     payload_bytes = (
         pad + align_word + b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
     )
+    if args.max_bytes is not None and args.max_bytes < 0:
+        parser.error("--max-bytes must not be negative")
+    if args.max_bytes is not None and len(payload_bytes) > args.max_bytes:
+        print(
+            f"chainsmith: payload is {len(payload_bytes)} bytes, over --max-bytes {args.max_bytes}",
+            file=sys.stderr,
+        )
+        return 1
     if args.output:
         Path(args.output).write_bytes(payload_bytes)
 
@@ -351,6 +366,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "pad": args.pad,
             "align": bool(args.align),
             "align_gadget": f"0x{align_addr:x}" if align_addr is not None else None,
+            "max_bytes": args.max_bytes,
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),
