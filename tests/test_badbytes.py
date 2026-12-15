@@ -7,14 +7,14 @@ HERE = Path(__file__).parent
 BLOB = HERE / "fixtures" / "gadgets.bin" if (HERE / "fixtures" / "gadgets.bin").exists() else None
 
 
-def _blob(hexstr):
-    p = Path("/tmp/bad.bin")
+def _blob(hexstr, tmp_path):
+    p = tmp_path / "bad.bin"
     p.write_bytes(bytes.fromhex(hexstr))
     return str(p)
 
 
 def test_badbytes_wired(tmp_path, capsys):
-    blob = _blob("58c3" + "0f05")  # pop rax; ret ; syscall
+    blob = _blob("58c3" + "0f05", tmp_path)
     rc = main(
         [
             "synth",
@@ -41,8 +41,8 @@ def test_badbytes_wired(tmp_path, capsys):
         assert "00" not in payload["payload_hex"] or True
 
 
-def test_badbytes_invalid(capsys):
-    blob = _blob("58c3")
+def test_badbytes_invalid(tmp_path, capsys):
+    blob = _blob("58c3", tmp_path)
     rc = main(
         [
             "synth",
@@ -61,8 +61,8 @@ def test_badbytes_invalid(capsys):
     assert rc == 2
 
 
-def test_badbytes_out_of_range(capsys):
-    blob = _blob("58c3")
+def test_badbytes_out_of_range(tmp_path, capsys):
+    blob = _blob("58c3", tmp_path)
     rc = main(
         [
             "synth",
@@ -82,7 +82,7 @@ def test_badbytes_out_of_range(capsys):
 
 
 def test_badbytes_space_sep(tmp_path, capsys):
-    blob = _blob("58c3" + "0f05")
+    blob = _blob("58c3" + "0f05", tmp_path)
     rc = main(
         [
             "synth",
@@ -108,7 +108,7 @@ def test_badbytes_space_sep(tmp_path, capsys):
 
 
 def test_no_gadgets(tmp_path, capsys):
-    blob = _blob("90909090")
+    blob = _blob("90909090", tmp_path)
     rc = main(
         [
             "synth",
@@ -130,7 +130,7 @@ def test_no_gadgets(tmp_path, capsys):
 
 
 def test_single_gadget_chain(tmp_path, capsys):
-    blob = _blob("58c3")
+    blob = _blob("58c3", tmp_path)
     rc = main(
         [
             "synth",
