@@ -16,6 +16,12 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - CI stability improvements
 
+## [0.19.0] - 2026-12-14
+
+### Added
+- `--align` prepends one plain `ret` gadget before the chain for 16-byte stack
+  alignment. JSON reports `align` and `align_gadget`.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added

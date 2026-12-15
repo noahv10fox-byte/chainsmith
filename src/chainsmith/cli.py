@@ -145,6 +145,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="prepend N bytes (0x41) before the chain (default: 0)",
     )
     main_parser.add_argument(
+        "--align",
+        action="store_true",
+        help="prepend one plain ret gadget for 16-byte stack alignment",
+    )
+    main_parser.add_argument(
         "-q", "--quiet", action="store_true", help="hide the summary on stderr"
     )
     main_parser.add_argument(
@@ -289,8 +294,33 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     if args.verbose:
         _warn_duplicates([gadget.text for gadget in chain.gadgets])
 
+    align_word = b""
+    align_addr = None
+    if args.align:
+        ret = None
+        for g in gadgets:
+            if (
+                g.effect.ok
+                and g.effect.terminator == "ret"
+                and g.effect.pops == 0
+                and g.effect.gap == 0
+                and not g.effect.steps
+                and not g.effect.stores
+                and not g.effect.pivot
+            ):
+                if badbytes and badbytes.intersection(g.addr.to_bytes(8, "little")):
+                    continue
+                ret = g
+                break
+        if ret is None:
+            print("chainsmith: no plain ret gadget found for --align", file=sys.stderr)
+            return 1
+        align_word = ret.addr.to_bytes(8, "little")
+        align_addr = ret.addr
     pad = b"A" * args.pad
-    payload_bytes = pad + b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
+    payload_bytes = (
+        pad + align_word + b"".join(word.to_bytes(8, "little") for word in chain.words) + chain.data
+    )
     if args.output:
         Path(args.output).write_bytes(payload_bytes)
 
@@ -319,6 +349,8 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "payload_hex": payload_bytes.hex(),
             "bad_bytes": [f"0x{b:02x}" for b in sorted(badbytes)],
             "pad": args.pad,
+            "align": bool(args.align),
+            "align_gadget": f"0x{align_addr:x}" if align_addr is not None else None,
             "cost": {
                 "gadgets": len(chain.gadgets),
                 "words": len(chain.words),

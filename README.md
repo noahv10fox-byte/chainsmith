@@ -349,6 +349,26 @@ Limits: `ret` needs at least one gadget whose terminator is `ret`; otherwise
 synthesis fails with "no gadget ends in ret". Verification emulates the chain
 and stops on the terminator.
 
+## Stack alignment
+
+`--align` prepends one plain `ret` gadget before the chain. Use it when the
+target needs 16-byte stack alignment.
+
+```sh
+$ chainsmith synth ./blob --raw --code-base 0x400000 --base 0x500000 --goal rax=1 --max-gadgets 2 --align --json
+```
+
+```json
+{
+  "align": true,
+  "align_gadget": "0x400000",
+  "payload_hex": "0000400000000000..."
+}
+```
+
+Limits: `--align` needs a plain `ret` gadget in the binary. It does not check
+the stack pointer value at run time.
+
 ## Padding before the chain
 
 `--pad N` adds `N` bytes (`0x41`) before the chain. Use it to fill the offset
