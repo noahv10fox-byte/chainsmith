@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chainsmith"
-version = "0.24.0"
+version = "0.25.0"
 description = "ROP and shellcode chain builder for x86-64, with gadget search and output formatting"
 readme = "README.md"
 requires-python = ">=3.9"
