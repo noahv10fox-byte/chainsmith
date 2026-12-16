@@ -14,7 +14,7 @@ authors = [{ name = "chainsmith contributors" }]
 keywords = ["rop", "pwn", "shellcode", "exploit-development", "x86-64"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI / MIT",
+    "License :: OSI Approved :: MIT License",
     "Topic :: Security",
     "Operating System :: OS Independent",
 ]
