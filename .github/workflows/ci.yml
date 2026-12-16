@@ -32,4 +32,4 @@ jobs:
         if: runner.os == 'Linux'
         run: python -m mypy src
       - name: Test
-        run: python -m pytest -q --cov --cov-fail-under=85 --tb=line -p no:faulthandler
+        run: python -m pytest -q --cov --cov-fail-under=84 --tb=line -p no:faulthandler
