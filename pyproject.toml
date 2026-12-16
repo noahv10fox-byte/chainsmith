@@ -8,12 +8,13 @@ version = "0.25.0"
 description = "ROP and shellcode chain builder for x86-64, with gadget search and output formatting"
 readme = "README.md"
 requires-python = ">=3.9"
+dependencies = ["capstone>=5", "z3-solver>=4", "unicorn>=2"]
 license = { text = "MIT" }
 authors = [{ name = "chainsmith contributors" }]
 keywords = ["rop", "pwn", "shellcode", "exploit-development", "x86-64"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI / MIT",
     "Topic :: Security",
     "Operating System :: OS Independent",
 ]
