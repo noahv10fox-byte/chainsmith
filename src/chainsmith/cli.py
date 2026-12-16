@@ -143,7 +143,14 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=0,
         metavar="N",
-        help="prepend N bytes (0x41) before the chain (default: 0)",
+        help="prepend N bytes before the chain (default: 0)",
+    )
+    main_parser.add_argument(
+        "--pad-byte",
+        type=lambda value: int(value, 0),
+        default=0x41,
+        metavar="BYTE",
+        help="byte used by --pad (default: 0x41)",
     )
     main_parser.add_argument(
         "--align",
@@ -273,7 +280,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             print("chainsmith: error: --badbytes values must be 0..255", file=sys.stderr)
             return 2
 
-    if base < 0 or base == 0xFFFFFFFFFFFFF000:
+    if base < 0 or base > 0xFFFFFFFFFFFFF000:
         parser.error("--base is out of range")
     if args.raw and base == code_base:
         parser.error("--base and --code-base must differ: the payload cannot sit on the code")
@@ -323,6 +330,8 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.pad < 0:
         parser.error("--pad must not be negative")
+    if args.pad_byte < 0 or args.pad_byte > 255:
+        parser.error("--pad-byte must be 0..255")
     prefix_bytes = b""
     if args.prefix:
         raw = args.prefix.replace(",", " ").replace("0x", "").replace(" ", "")
@@ -367,7 +376,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             return 1
         align_word = ret.addr.to_bytes(8, "little")
         align_addr = ret.addr
-    pad = b"A" * args.pad
+    pad = bytes([args.pad_byte]) * args.pad
     payload_bytes = (
         prefix_bytes
         + pad
@@ -416,6 +425,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "payload_hex": payload_bytes.hex(),
             "bad_bytes": [f"0x{b:02x}" for b in sorted(badbytes)],
             "pad": args.pad,
+            "pad_byte": args.pad_byte,
             "align": bool(args.align),
             "align_gadget": f"0x{align_addr:x}" if align_addr is not None else None,
             "max_bytes": args.max_bytes,
@@ -441,7 +451,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 parts.append(f"prefix = bytes.fromhex('{prefix_bytes.hex()}')")
                 expr = "prefix + " + expr
             if args.pad:
-                parts.append("pad = b'A' * " + str(args.pad))
+                parts.append(f"pad = bytes([{args.pad_byte}]) * {args.pad}")
                 expr = "pad + " + expr
             parts.append(chain_code)
             if suffix_bytes:
