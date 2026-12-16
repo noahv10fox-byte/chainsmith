@@ -3,6 +3,7 @@
 Tests the command line interface without needing a real binary.
 """
 
+import contextlib
 from unittest.mock import patch
 
 from chainsmith.cli import _build_parser, main
@@ -72,46 +73,46 @@ def test_main_help():
 
 def test_main_version():
     """cli.main shows version."""
-    with patch("sys.argv", ["chainsmith", "--version"]), patch("sys.stdout"):
-        with patch("sys.stderr"):
-            try:
-                main()
-            except SystemExit:
-                # Version command should exit
-                pass
+    with (
+        patch("sys.argv", ["chainsmith", "--version"]),
+        patch("sys.stdout"),
+        patch("sys.stderr"),
+        contextlib.suppress(SystemExit),
+    ):
+        main()
 
 
 def test_main_bad_size():
     """cli.main rejects bad size."""
-    with patch("sys.argv", ["chainsmith", "--bad-size"]), patch("sys.stdout"):
-        with patch("sys.stderr"):
-            try:
-                main()
-            except SystemExit:
-                # Bad input should exit with error code
-                pass
+    with (
+        patch("sys.argv", ["chainsmith", "--bad-size"]),
+        patch("sys.stdout"),
+        patch("sys.stderr"),
+        contextlib.suppress(SystemExit),
+    ):
+        main()
 
 
 def test_main_no_verify_flag():
     """main handles --no-verify flag."""
-    with patch("sys.argv", ["chainsmith", "--no-verify"]), patch("sys.stdout"):
-        with patch("sys.stderr"):
-            try:
-                main()
-            except SystemExit:
-                # Should exit normally
-                pass
+    with (
+        patch("sys.argv", ["chainsmith", "--no-verify"]),
+        patch("sys.stdout"),
+        patch("sys.stderr"),
+        contextlib.suppress(SystemExit),
+    ):
+        main()
 
 
 def test_main_json_flag():
     """main handles --json flag path."""
-    with patch("sys.argv", ["chainsmith", "--json", "--file", "dummy"]), patch("sys.stdout"):
-        with patch("sys.stderr"):
-            try:
-                main()
-            except SystemExit:
-                # json output path
-                pass
+    with (
+        patch("sys.argv", ["chainsmith", "--json", "--file", "dummy"]),
+        patch("sys.stdout"),
+        patch("sys.stderr"),
+        contextlib.suppress(SystemExit),
+    ):
+        main()
 
 
 def test_main_no_subcommand_shows_help(capsys):
