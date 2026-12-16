@@ -158,6 +158,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="fail when the payload is larger than N bytes",
     )
     main_parser.add_argument(
+        "--prefix",
+        metavar="HEX",
+        help="prepend raw hex bytes before the payload, for example deadbeef",
+    )
+    main_parser.add_argument(
         "--suffix",
         metavar="HEX",
         help="append raw hex bytes after the payload, for example deadbeef",
@@ -268,7 +273,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             print("chainsmith: error: --badbytes values must be 0..255", file=sys.stderr)
             return 2
 
-    if base < 0 or base > 0xFFFFFFFFFFFFF000:
+    if base < 0 or base == 0xFFFFFFFFFFFFF000:
         parser.error("--base is out of range")
     if args.raw and base == code_base:
         parser.error("--base and --code-base must differ: the payload cannot sit on the code")
@@ -318,6 +323,15 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.pad < 0:
         parser.error("--pad must not be negative")
+    prefix_bytes = b""
+    if args.prefix:
+        raw = args.prefix.replace(",", " ").replace("0x", "").replace(" ", "")
+        if len(raw) % 2 != 0:
+            parser.error("--prefix must be an even number of hex digits")
+        try:
+            prefix_bytes = bytes.fromhex(raw)
+        except ValueError:
+            parser.error("--prefix must be hex bytes, for example deadbeef")
     suffix_bytes = b""
     if args.suffix:
         raw = args.suffix.replace(",", " ").replace("0x", "").replace(" ", "")
@@ -355,7 +369,8 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         align_addr = ret.addr
     pad = b"A" * args.pad
     payload_bytes = (
-        pad
+        prefix_bytes
+        + pad
         + align_word
         + b"".join(word.to_bytes(8, "little") for word in chain.words)
         + chain.data
@@ -404,6 +419,7 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             "align": bool(args.align),
             "align_gadget": f"0x{align_addr:x}" if align_addr is not None else None,
             "max_bytes": args.max_bytes,
+            "prefix_hex": prefix_bytes.hex() if prefix_bytes else None,
             "suffix_hex": suffix_bytes.hex() if suffix_bytes else None,
             "cost": {
                 "gadgets": len(chain.gadgets),
@@ -417,10 +433,13 @@ def _main_synth(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.python:
         text = chain.python()
-        if args.pad or suffix_bytes:
+        if args.pad or prefix_bytes or suffix_bytes:
             chain_code = chain.python().replace("payload = b", "chain = b", 1)
             parts = []
             expr = "chain"
+            if prefix_bytes:
+                parts.append(f"prefix = bytes.fromhex('{prefix_bytes.hex()}')")
+                expr = "prefix + " + expr
             if args.pad:
                 parts.append("pad = b'A' * " + str(args.pad))
                 expr = "pad + " + expr
@@ -513,7 +532,7 @@ def _goal_number(value: object) -> str | None:
 
 
 def _describe_step(text: str, goals: dict) -> tuple[str, str]:
-    """The requirement a chain step satisfies, and why that step fits it."""
+    """The requirement a chain step satisfies, and why that step fits."""
     if text.startswith("value for slot"):
         slot = text.rsplit("slot", 1)[-1].strip()
         return (
